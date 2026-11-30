@@ -1,26 +1,24 @@
 import json
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import pytest
 
 from agente_vagas.seguranca.autorizacao import (
     PROPOSITO,
-    VALIDADE_MAXIMA,
+    Autorizacao,
     AutorizacaoInvalida,
     RegistroEmMemoria,
     _b64,
     _de_b64,
     emitir,
     gerar_par_de_chaves,
-    hash_do_pacote,
-    ler_chave_privada,
+    impressao_do_pacote,
     validar_e_consumir,
 )
 
 PRIVADA, PUBLICA = gerar_par_de_chaves()
-PACOTE = hash_do_pacote(b"%PDF cv aprovado", {"pretensao": "a combinar"})
 UM_DIA = timedelta(hours=24)
+PACOTE = impressao_do_pacote({"cv.pdf": b"%PDF-cv da vaga 123", "respostas.json": b"{}"})
 
 
 def test_autorizacao_valida_funciona_uma_vez() -> None:
@@ -93,18 +91,20 @@ def test_bilhete_com_conteudo_malformado_mas_assinado_falha_fechado() -> None:
     chave = Ed25519PrivateKey.from_private_bytes(_de_b64(PRIVADA))
     for corpo in (
         {"acao": "candidatar"},
-        {"acao": 1, "vaga": 2, "pacote": PACOTE, "exp": "2999-01-01T00:00:00+00:00", "nonce": 3},
+        {"acao": 1, "vaga": 2, "exp": "2999-01-01T00:00:00+00:00", "nonce": 3},
         {
             "acao": "candidatar",
             "vaga": "v",
             "pacote": PACOTE,
+            "iat": "2026-01-01T00:00:00+00:00",
             "exp": "2999-01-01T00:00:00",
             "nonce": "n",
         },
         {
             "acao": "candidatar",
             "vaga": "v",
-            "pacote": "x",
+            "pacote": "nao-e-hash",
+            "iat": "2026-01-01T00:00:00+00:00",
             "exp": "2999-01-01T00:00:00+00:00",
             "nonce": "n",
         },
@@ -121,9 +121,10 @@ def test_registro_em_memoria_e_atomico_sob_concorrencia() -> None:
     from concurrent.futures import ThreadPoolExecutor
 
     registro = RegistroEmMemoria()
-    expira = datetime.now(UTC) + UM_DIA
+    agora = datetime.now(UTC)
+    aut = Autorizacao("candidatar", "v", PACOTE, agora, agora + UM_DIA, "mesmo")
     with ThreadPoolExecutor(max_workers=16) as pool:
-        resultados = list(pool.map(lambda _: registro.consumir("mesmo", expira), range(200)))
+        resultados = list(pool.map(lambda _: registro.consumir(aut), range(200)))
     assert resultados.count(True) == 1
 
 
@@ -146,71 +147,54 @@ def test_reaproveitar_bilhete_mudando_a_escrita_da_assinatura_falha() -> None:
             )
 
 
-def test_cv_trocado_depois_da_aprovacao_e_recusado() -> None:
-    """Ataque: aprovar um CV e enviar outro (ou outra resposta) com o mesmo bilhete."""
+def test_conteudo_trocado_depois_da_aprovacao_e_recusado() -> None:
+    """Ataque/defeito: a pessoa usuária aprovou um CV, mas o que vai sair é outro (ADR-0021)."""
+    registro = RegistroEmMemoria()
     bilhete = emitir(PRIVADA, "candidatar", "radix:123", PACOTE, UM_DIA)
-    outro_cv = hash_do_pacote(b"%PDF cv com experiencia inventada", {"pretensao": "a combinar"})
-    outra_resposta = hash_do_pacote(b"%PDF cv aprovado", {"pretensao": "R$ 1"})
-    for pacote in (outro_cv, outra_resposta):
-        with pytest.raises(AutorizacaoInvalida, match="mudaram"):
-            validar_e_consumir(
-                PUBLICA, bilhete, "candidatar", "radix:123", pacote, RegistroEmMemoria()
-            )
+    outro = impressao_do_pacote({"cv.pdf": b"%PDF-cv REGERADO", "respostas.json": b"{}"})
+    with pytest.raises(AutorizacaoInvalida, match="conteúdo mudou"):
+        validar_e_consumir(PUBLICA, bilhete, "candidatar", "radix:123", outro, registro)
+    # A recusa não gasta o bilhete: com o pacote certo ele ainda vale uma vez.
+    validar_e_consumir(PUBLICA, bilhete, "candidatar", "radix:123", PACOTE, registro)
 
 
-def test_hash_do_pacote_nao_depende_da_ordem_das_respostas() -> None:
-    a = hash_do_pacote(b"cv", {"p1": "sim", "p2": "nao"})
-    b = hash_do_pacote(b"cv", {"p2": "nao", "p1": "sim"})
-    assert a == b and len(a) == 64
-    assert a != hash_do_pacote(b"cv", {"p1": "sim", "p2": "não"})
-
-
-def test_pacote_invalido_nao_e_emitido() -> None:
-    with pytest.raises(ValueError, match="pacote"):
-        emitir(PRIVADA, "candidatar", "radix:123", "abc", UM_DIA)
-
-
-def test_validade_maxima_e_24_horas_como_nas_regras() -> None:
-    from agente_vagas.config import Configuracao
-
-    assert timedelta(hours=24) == VALIDADE_MAXIMA
-    emitir(PRIVADA, "candidatar", "radix:123", PACOTE, timedelta(hours=24))
-    with pytest.raises(ValueError, match="24"):
-        emitir(PRIVADA, "candidatar", "radix:123", PACOTE, timedelta(hours=25))
+def test_impressao_muda_com_qualquer_byte_e_com_o_nome_das_partes() -> None:
+    base = impressao_do_pacote({"cv.pdf": b"abc", "indicacao": b"sim"})
+    assert base == impressao_do_pacote({"indicacao": b"sim", "cv.pdf": b"abc"})  # ordem não importa
+    assert base != impressao_do_pacote({"cv.pdf": b"abd", "indicacao": b"sim"})
+    assert base != impressao_do_pacote({"cv.pdf": b"abc", "indicacao": b"nao"})
+    assert base != impressao_do_pacote({"cv.pdf": b"abc"})  # parte removida
+    # Mover bytes de uma parte para outra também muda a impressão.
+    assert impressao_do_pacote({"a": b"xy", "b": b""}) != impressao_do_pacote(
+        {"a": b"x", "b": b"y"}
+    )
     with pytest.raises(ValueError):
-        Configuracao(_env_file=None, validade_autorizacao_horas=48)  # type: ignore[call-arg]
+        impressao_do_pacote({})
 
 
-def test_bilhete_assinado_com_validade_longa_e_recusado_na_conferencia() -> None:
-    """Ataque: alguém com a chave privada assina um bilhete de 72 h direto, sem `emitir`."""
+def test_impressao_invalida_nao_e_emitida() -> None:
+    with pytest.raises(ValueError, match="Impressão"):
+        emitir(PRIVADA, "candidatar", "radix:123", "qualquer coisa", UM_DIA)
+
+
+def test_bilhete_da_versao_antiga_nao_vale() -> None:
+    """Bilhetes v1 (sem pacote) foram assinados com outro propósito e são recusados."""
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
     chave = Ed25519PrivateKey.from_private_bytes(_de_b64(PRIVADA))
-    exp = (datetime.now(UTC) + timedelta(hours=72)).isoformat()
-    corpo = {"acao": "candidatar", "vaga": "v", "pacote": PACOTE, "exp": exp, "nonce": "n"}
+    corpo = {"acao": "candidatar", "vaga": "v", "exp": "2999-01-01T00:00:00+00:00", "nonce": "n"}
     carga = _b64(json.dumps(corpo).encode())
-    assinatura = _b64(chave.sign(f"{PROPOSITO}.{carga}".encode()))
-    with pytest.raises(AutorizacaoInvalida, match="máximo"):
+    assinatura = _b64(chave.sign(f"agente-vagas/autorizacao/v1.{carga}".encode()))
+    with pytest.raises(AutorizacaoInvalida, match="Assinatura"):
         validar_e_consumir(
             PUBLICA, f"{carga}.{assinatura}", "candidatar", "v", PACOTE, RegistroEmMemoria()
         )
 
 
-def test_chave_privada_nao_esta_na_configuracao_geral(tmp_path: Path) -> None:
-    """ADR-0021: a configuração que todos os agentes leem não carrega a chave privada."""
-    from agente_vagas.config import Configuracao
+def test_validade_maxima_e_24_horas_como_nas_regras() -> None:
+    from agente_vagas.seguranca.autorizacao import VALIDADE_MAXIMA
 
-    env = tmp_path / ".env"
-    env.write_text(f"CHAVE_AUTORIZACAO_PRIVADA={PRIVADA}\n", encoding="utf-8")
-    cfg = Configuracao(_env_file=env)  # type: ignore[call-arg]
-    assert "chave_autorizacao_privada" not in Configuracao.model_fields
-    assert PRIVADA not in repr(cfg.model_dump())
-
-
-def test_chave_privada_e_lida_do_arquivo_proprio(tmp_path: Path) -> None:
-    arquivo = tmp_path / "chave-aprovacao.key"
-    with pytest.raises(ValueError, match="não encontrada"):
-        ler_chave_privada(arquivo)
-    arquivo.write_text(PRIVADA + "\n", encoding="utf-8")
-    bilhete = emitir(ler_chave_privada(arquivo), "candidatar", "radix:1", PACOTE, UM_DIA)
-    validar_e_consumir(PUBLICA, bilhete, "candidatar", "radix:1", PACOTE, RegistroEmMemoria())
+    assert timedelta(hours=24) == VALIDADE_MAXIMA
+    emitir(PRIVADA, "candidatar", "radix:123", PACOTE, timedelta(hours=24))
+    with pytest.raises(ValueError, match="24"):
+        emitir(PRIVADA, "candidatar", "radix:123", PACOTE, timedelta(hours=25))

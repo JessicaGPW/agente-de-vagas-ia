@@ -4,6 +4,7 @@
 - **Data:** 2026-11-28
 - **Decidido por:** a pessoa usuária (com sugestão da IA)
 - **Relatório:** primeira auditoria do projeto original (o relatório não vem no modelo; o roteiro está em [docs/auditorias/ROTEIRO.md](../auditorias/ROTEIRO.md))
+- **Atualizado por:** [ADR-0021](0021-aprovacao-presa-ao-conteudo-e-chave-separada.md) (validade máxima agora 24 h, bilhete preso ao conteúdo, bilhetes no banco, chave privada em `portao.env`)
 
 ## Contexto
 
@@ -23,7 +24,7 @@ A auditoria achou 1 problema Alto (latente), 6 Médios e 2 Baixos. Este ADR regi
 
 ## Decisão
 
-1. **Autorização em Ed25519.** `CHAVE_AUTORIZACAO_PRIVADA` só para o portão de aprovação; `CHAVE_AUTORIZACAO_PUBLICA` para quem confere. Ações em lista fechada, validade máxima de 72 h checada também na validação (reduzida para 24 h e presa ao CV na ADR-0021), registro de uso atômico (`consumir`).
+1. **Autorização em Ed25519.** `CHAVE_AUTORIZACAO_PRIVADA` só para o portão de aprovação; `CHAVE_AUTORIZACAO_PUBLICA` para quem confere. Ações em lista fechada, validade máxima de 72 h checada também na validação, registro de uso atômico (`consumir`).
 2. **Texto externo** passa por `seguranca/texto_externo.py`: limpeza de caracteres de controle e invisíveis em todo conector; detecção de manipulação avisada no `coletar`; na Etapa 4 todo texto de vaga vai à IA por `embrulhar_para_ia`, e a IA que lê vagas não recebe ferramentas, internet livre nem a chave privada.
 3. **Logs** mascarados na linha inteira, inclusive traceback.
 4. **Rede:** só porta 443, `trust_env=False`, respostas até 5 MB.

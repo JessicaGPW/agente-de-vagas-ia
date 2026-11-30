@@ -1,18 +1,20 @@
 """Camada 1: aprovação humana para ações externas.
 
-Uma autorização é um "bilhete" assinado que vale para UMA ação, em UMA vaga,
-com UM pacote exato (o CV e as respostas que serão enviados), por no máximo 24
-horas (REGRAS.md, regra 3), e só pode ser usado uma vez. Sem bilhete válido, o
-Candidator não age. Se o CV ou uma resposta mudar depois da aprovação, o hash
-não bate e o bilhete é recusado (ADR-0021).
+Uma autorização é um "bilhete" assinado que vale para UMA ação, em UMA vaga, com UM
+conteúdo exato (o "pacote": CV, respostas, indicação), por até 24 horas (REGRAS.md,
+regra 3), e só pode ser usado uma vez. Sem bilhete válido, o Candidator não age.
+
+Pacote preso ao bilhete (ADR-0021): o bilhete guarda a impressão digital (SHA-256) do
+que a pessoa usuária viu na prévia. Se o CV for regerado ou uma resposta mudar um único byte
+depois da aprovação, a impressão não bate e o envio é recusado.
 
 Assinatura Ed25519 (ADR-0009): existem duas chaves.
 - A chave PRIVADA assina. Fica só com o portão de aprovação (o comando que a
-  pessoa usuária roda para aprovar), num arquivo próprio em `dados/` e FORA do
-  `.env` (ADR-0021): a configuração geral, que todos os agentes leem, não a contém.
+  a pessoa usuária roda para aprovar). Nenhum agente recebe essa chave.
 - A chave PÚBLICA só confere. É a única que o Candidator recebe.
 Assim, mesmo que um agente seja enganado por um texto malicioso de vaga, ele
 não consegue fabricar uma autorização: conferir não dá poder de assinar.
+A chave privada nem fica no .env dos agentes: só em `portao.env` (ADR-0021).
 """
 
 import base64
@@ -20,12 +22,12 @@ import binascii
 import hashlib
 import hmac
 import json
+import re
 import secrets
 import threading
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from typing import Any, Protocol
 
 from cryptography.exceptions import InvalidSignature
@@ -36,18 +38,30 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 from cryptography.hazmat.primitives.serialization import Encoding, PrivateFormat, PublicFormat
 from cryptography.hazmat.primitives.serialization import NoEncryption as _SemSenha
 
+# v2: o bilhete passou a levar o pacote (ADR-0021); bilhetes v1 deixam de valer.
 PROPOSITO = "agente-vagas/autorizacao/v2"  # impede reaproveitar a assinatura em outro contexto
 ACOES_PERMITIDAS = frozenset({"candidatar"})
-VALIDADE_MAXIMA = timedelta(hours=24)  # REGRAS.md, regra 3
+VALIDADE_MAXIMA = timedelta(hours=24)  # REGRAS.md, regra 3 (ADR-0021)
 _TAMANHO_MAXIMO_BILHETE = 2048
+_IMPRESSAO = re.compile(r"[0-9a-f]{64}")
 
 
 class AutorizacaoInvalida(Exception):
     pass
 
 
+@dataclass(frozen=True)
+class Autorizacao:
+    acao: str
+    vaga: str
+    pacote: str  # impressão digital (SHA-256, hexadecimal) do conteúdo aprovado
+    emitida_em: datetime
+    expira_em: datetime
+    nonce: str
+
+
 class RegistroDeUso(Protocol):
-    """Guarda os bilhetes já usados (no banco: `banco.repositorio.RegistroDeBilhetesNoBanco`).
+    """Guarda os bilhetes já usados. O de verdade é `banco.bilhetes.RegistroNoBanco`.
 
     `consumir` precisa ser ATÔMICO: verificar e marcar numa operação só. No banco,
     isso é um INSERT numa coluna com restrição UNIQUE; se o INSERT falhar, o
@@ -55,7 +69,7 @@ class RegistroDeUso(Protocol):
     execuções simultâneas usassem o mesmo bilhete.
     """
 
-    def consumir(self, nonce: str, expira_em: datetime) -> bool:
+    def consumir(self, aut: Autorizacao) -> bool:
         """True se o nonce era novo e agora está marcado; False se já tinha sido usado."""
         ...
 
@@ -63,28 +77,37 @@ class RegistroDeUso(Protocol):
 class RegistroEmMemoria:
     """Só para testes e uso dentro de um único processo.
 
-    Some quando o programa fecha: o Candidator real usa `RegistroDeBilhetesNoBanco`.
+    Some quando o programa fecha; o Candidator real usa o registro no banco.
     """
 
     def __init__(self) -> None:
         self._usados: set[str] = set()
         self._trava = threading.Lock()
 
-    def consumir(self, nonce: str, expira_em: datetime) -> bool:
+    def consumir(self, aut: Autorizacao) -> bool:
         with self._trava:
-            if nonce in self._usados:
+            if aut.nonce in self._usados:
                 return False
-            self._usados.add(nonce)
+            self._usados.add(aut.nonce)
             return True
 
 
-@dataclass(frozen=True)
-class Autorizacao:
-    acao: str
-    vaga: str
-    pacote: str  # SHA-256 do CV + respostas aprovados
-    expira_em: datetime
-    nonce: str
+def impressao_do_pacote(partes: Mapping[str, bytes]) -> str:
+    """Impressão digital (SHA-256) de tudo o que vai sair numa ação externa.
+
+    `partes` dá nome a cada pedaço, ex.: {"cv.pdf": ..., "respostas.json": ...,
+    "indicacao": b"sim"}. Nome e tamanho de cada pedaço entram no cálculo, para que
+    mover bytes de um pedaço para outro também mude a impressão.
+    """
+    if not partes:
+        raise ValueError("O pacote precisa ter ao menos uma parte.")
+    soma = hashlib.sha256(b"agente-vagas/pacote/v1\n")
+    for nome in sorted(partes):
+        conteudo = partes[nome]
+        nome_bytes = nome.encode("utf-8")
+        soma.update(len(nome_bytes).to_bytes(4, "big") + nome_bytes)
+        soma.update(len(conteudo).to_bytes(8, "big") + conteudo)
+    return soma.hexdigest()
 
 
 def _b64(dados: bytes) -> str:
@@ -101,37 +124,6 @@ def gerar_par_de_chaves() -> tuple[str, str]:
     bruta_priv = privada.private_bytes(Encoding.Raw, PrivateFormat.Raw, _SemSenha())
     bruta_pub = privada.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
     return _b64(bruta_priv), _b64(bruta_pub)
-
-
-_HASH_VALIDO = frozenset("0123456789abcdef")
-
-
-def hash_do_pacote(cv: bytes, respostas: Mapping[str, str]) -> str:
-    """SHA-256 do que vai ser enviado: o arquivo do CV e as respostas do formulário.
-
-    As respostas entram em JSON canônico (chaves ordenadas), então a mesma pergunta
-    com a mesma resposta sempre dá o mesmo hash, e qualquer letra mudada dá outro.
-    """
-    h = hashlib.sha256()
-    h.update(b"cv\0")
-    h.update(hashlib.sha256(cv).digest())
-    h.update(b"respostas\0")
-    h.update(json.dumps(dict(respostas), sort_keys=True, ensure_ascii=False).encode())
-    return h.hexdigest()
-
-
-def _hash_ok(valor: object) -> bool:
-    return isinstance(valor, str) and len(valor) == 64 and set(valor) <= _HASH_VALIDO
-
-
-def ler_chave_privada(arquivo: Path) -> str:
-    """Só o portão de aprovação chama isto, no momento de assinar (ADR-0021)."""
-    if not arquivo.exists():
-        raise ValueError(
-            "Chave privada de aprovação não encontrada. Rode "
-            "`python -m agente_vagas gerar-chave --tipo autorizacao`."
-        )
-    return arquivo.read_text(encoding="utf-8").strip()
 
 
 def _carregar_privada(texto: str) -> Ed25519PrivateKey:
@@ -155,21 +147,23 @@ def _mensagem(carga: str) -> bytes:
 def emitir(chave_privada: str, acao: str, vaga: str, pacote: str, validade: timedelta) -> str:
     """Chamado apenas pelo portão de aprovação, quando a pessoa usuária aprova explicitamente.
 
-    `pacote` é o `hash_do_pacote` do CV e das respostas que ela viu na prévia.
+    `pacote` = `impressao_do_pacote(...)` do conteúdo que a pessoa usuária viu na prévia.
     """
     if acao not in ACOES_PERMITIDAS:
         raise ValueError(f"Ação '{acao}' não pode ser autorizada.")
     if not vaga or len(vaga) > 200:
         raise ValueError("Identificador de vaga inválido.")
-    if not _hash_ok(pacote):
-        raise ValueError("Hash do pacote inválido (use hash_do_pacote).")
+    if not _IMPRESSAO.fullmatch(pacote):
+        raise ValueError("Impressão do pacote inválida: use impressao_do_pacote().")
     if validade > VALIDADE_MAXIMA:
         raise ValueError("Validade acima do máximo de 24 horas.")
+    agora = datetime.now(UTC)
     corpo = {
         "acao": acao,
         "vaga": vaga,
         "pacote": pacote,
-        "exp": (datetime.now(UTC) + validade).isoformat(),
+        "iat": agora.isoformat(),
+        "exp": (agora + validade).isoformat(),
         "nonce": secrets.token_urlsafe(16),
     }
     carga = _b64(json.dumps(corpo, separators=(",", ":")).encode())
@@ -184,17 +178,18 @@ def _ler_corpo(carga: str) -> Autorizacao:
             acao=corpo["acao"],
             vaga=corpo["vaga"],
             pacote=corpo["pacote"],
+            emitida_em=datetime.fromisoformat(corpo["iat"]),
             expira_em=datetime.fromisoformat(corpo["exp"]),
             nonce=corpo["nonce"],
         )
     except (ValueError, KeyError, TypeError, binascii.Error) as erro:
         raise AutorizacaoInvalida("Conteúdo do bilhete inválido.") from erro
-    if not all(isinstance(v, str) for v in (aut.acao, aut.vaga, aut.nonce)):
+    if not all(isinstance(v, str) for v in (aut.acao, aut.vaga, aut.pacote, aut.nonce)):
         raise AutorizacaoInvalida("Conteúdo do bilhete inválido.")
-    if not _hash_ok(aut.pacote) or not 1 <= len(aut.nonce) <= 64:
+    if not 1 <= len(aut.nonce) <= 64 or not _IMPRESSAO.fullmatch(aut.pacote):
         raise AutorizacaoInvalida("Conteúdo do bilhete inválido.")
-    if aut.expira_em.tzinfo is None:
-        raise AutorizacaoInvalida("Data de validade sem fuso horário.")
+    if aut.expira_em.tzinfo is None or aut.emitida_em.tzinfo is None:
+        raise AutorizacaoInvalida("Data sem fuso horário.")
     return aut
 
 
@@ -208,8 +203,8 @@ def validar_e_consumir(
 ) -> Autorizacao:
     """Confere o bilhete e o marca como usado. Qualquer problema: AutorizacaoInvalida.
 
-    `pacote` é o `hash_do_pacote` do que está prestes a ser enviado AGORA. Se for
-    diferente do aprovado, nada é enviado.
+    `pacote` = `impressao_do_pacote(...)` do que vai sair AGORA, calculada pelo Candidator
+    a partir dos arquivos de verdade (nunca copiada do bilhete).
     """
     publica = _carregar_publica(chave_publica)  # chave errada no .env: erro de configuração
     if len(bilhete) > _TAMANHO_MAXIMO_BILHETE or bilhete.count(".") != 1:
@@ -225,13 +220,13 @@ def validar_e_consumir(
         raise AutorizacaoInvalida("Autorização é para outra ação ou outra vaga.")
     if not hmac.compare_digest(aut.pacote, pacote):
         raise AutorizacaoInvalida(
-            "O CV ou as respostas mudaram depois da aprovação. Aprove de novo."
+            "O conteúdo mudou depois da aprovação (CV ou respostas). Aprove a nova prévia."
         )
     agora = datetime.now(UTC)
     if agora >= aut.expira_em:
         raise AutorizacaoInvalida("Autorização expirada.")
-    if aut.expira_em - agora > VALIDADE_MAXIMA:
+    if aut.expira_em - agora > VALIDADE_MAXIMA or aut.expira_em - aut.emitida_em > VALIDADE_MAXIMA:
         raise AutorizacaoInvalida("Validade acima do máximo permitido.")
-    if not registro.consumir(aut.nonce, aut.expira_em):
+    if not registro.consumir(aut):
         raise AutorizacaoInvalida("Autorização já foi usada.")
     return aut
