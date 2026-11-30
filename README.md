@@ -373,7 +373,7 @@ O projeto foi feito para ser mexido com a ajuda de uma IA (eu uso o [Claude Code
 
 Quer acompanhar outra plataforma de vagas além da InHire? Cada site é um arquivo em `src/agente_vagas/conectores/`, todos seguindo o mesmo contrato (`base.py`). Peça para a IA criar um novo e liberar o domínio em `config/dominios_permitidos.toml`.
 
-Se você usar esse modelo na sua busca de emprego, me conta como foi! Me chama no [LinkedIn](https://www.linkedin.com/in/SEU-PERFIL). Boa sorte na sua busca. 💜
+Se você usar esse modelo na sua busca de emprego, me conta como foi! Me chama no [LinkedIn](https://www.linkedin.com/in/baptistajessica/). Boa sorte na sua busca. 💜
 
 ## Licença
 
