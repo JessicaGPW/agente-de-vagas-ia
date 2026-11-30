@@ -1,0 +1,7 @@
+{
+  "printWidth": 100,
+  "proseWrap": "preserve",
+  "endOfLine": "lf",
+  "singleQuote": false,
+  "overrides": [{ "files": "*.md", "options": { "embeddedLanguageFormatting": "off" } }]
+}

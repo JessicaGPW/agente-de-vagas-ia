@@ -1,0 +1,22 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Verificar ambiente",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "agente_vagas",
+      "args": ["verificar"],
+      "envFile": "${workspaceFolder}/.env",
+      "justMyCode": true
+    },
+    {
+      "name": "Depurar teste atual",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["${file}"],
+      "justMyCode": false
+    }
+  ]
+}

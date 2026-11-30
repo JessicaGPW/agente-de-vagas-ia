@@ -1,0 +1,7 @@
+# Python é formatado pelo ruff (ver docs/estilo.md)
+*.py
+.venv/
+dados/
+cvs/
+exports/
+src/agente_vagas/banco/migracoes/script.py.mako

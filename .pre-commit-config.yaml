@@ -1,0 +1,31 @@
+# Verificações automáticas antes de cada commit. Bloqueiam o commit se algo falhar.
+# Versões fixadas pelo código exato (SHA); atualize com: pre-commit autoupdate --freeze
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: 43fae355e6fe4d99d2a7b240a224b85e2903aeb4 # frozen: v8.21.2
+    hooks:
+      - id: gitleaks # procura senhas e chaves no que vai ser commitado
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: cef0300fd0fc4d2a87a85fa2093c6b283ea36f4b # frozen: v5.0.0
+    hooks:
+      - id: detect-private-key
+      - id: check-added-large-files
+        args: ["--maxkb=500"]
+      - id: check-toml
+      - id: check-yaml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: mixed-line-ending
+        args: ["--fix=lf"]
+      - id: no-commit-to-branch
+        args: ["--branch", "main"] # mudanças entram por pull request
+  - repo: https://github.com/rbubley/mirrors-prettier
+    rev: c2bc67fe8f8f549cc489e00ba8b45aa18ee713b1 # frozen: v3.8.1
+    hooks:
+      - id: prettier # formata Markdown, JSON, YAML e TOML não; Python fica com o ruff
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: cafecb2f683a620516412e109877570ca7648cbd # frozen: v0.7.4
+    hooks:
+      - id: ruff
+        args: ["--fix"]
+      - id: ruff-format

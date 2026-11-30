@@ -1,0 +1,12 @@
+# Empresas que o agente acompanha. Troque pelas empresas que VOCÊ quer acompanhar.
+#
+# Hoje o projeto lê páginas de carreira da plataforma InHire, aquelas com endereço
+# https://<nome>.inhire.app/vagas. O <nome> do endereço é o "tenant".
+# Para descobrir: abra a página de vagas da empresa e olhe o endereço no navegador.
+#
+# Para acompanhar mais de uma empresa, repita o bloco [[inhire]].
+# Só letras minúsculas, números e hífen no tenant.
+
+[[inhire]]
+tenant = "radix"  # exemplo: https://radix.inhire.app/vagas
+empresa = "Radix"

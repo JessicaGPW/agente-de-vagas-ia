@@ -1,0 +1,14 @@
+{
+  "recommendations": [
+    "ms-python.python",
+    "ms-python.vscode-pylance",
+    "ms-python.mypy-type-checker",
+    "charliermarsh.ruff",
+    "esbenp.prettier-vscode",
+    "ms-azuretools.vscode-docker",
+    "bierner.markdown-mermaid",
+    "tamasfe.even-better-toml",
+    "editorconfig.editorconfig",
+    "eamodio.gitlens"
+  ]
+}

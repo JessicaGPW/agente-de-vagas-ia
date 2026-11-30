@@ -1,0 +1,14 @@
+.env
+.venv
+.git
+dados/
+cvs/
+exports/
+tests/
+**/__pycache__
+*.env
+!.env.exemplo
+*.pem
+*.key
+.github
+memoria/

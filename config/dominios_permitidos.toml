@@ -1,0 +1,11 @@
+# Camada 2 de segurança: domínios que cada agente pode acessar.
+# Qualquer outro domínio é bloqueado pelo código (src/agente_vagas/seguranca/rede.py).
+# Adicionar um domínio aqui é uma decisão: registre em um ADR.
+
+[agentes]
+coletor = ["api.inhire.app"]  # API pública da InHire (ADR-0005)
+analista_ats = ["api.anthropic.com", "openrouter.ai"]  # OpenRouter: ADR-0015
+redator_cv = ["api.anthropic.com", "openrouter.ai"]  # OpenRouter: ADR-0017
+notificador = ["api.telegram.org"]
+perfil = ["api.github.com"]
+candidator = []  # desligado até a Etapa 7

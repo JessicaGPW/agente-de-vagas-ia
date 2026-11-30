@@ -1,0 +1,9 @@
+# Regras do gitleaks: as padrão + chaves que ele ainda não conhece (ADR-0015).
+[extend]
+useDefault = true
+
+[[rules]]
+id = "openrouter-api-key"
+description = "Chave de API do OpenRouter"
+regex = '''sk-or-v1-[a-f0-9]{64}'''
+keywords = ["sk-or-v1-"]

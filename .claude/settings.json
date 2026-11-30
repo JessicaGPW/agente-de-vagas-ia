@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./*.env)",
+      "Read(./dados/**)",
+      "Read(./exports/**)",
+      "Read(./cvs/**)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(**/*.p12)",
+      "Read(**/*.pfx)",
+      "Read(~/.ssh/**)",
+      "Edit(./.env)",
+      "Edit(./dados/**)",
+      "Edit(./exports/**)",
+      "Edit(./cvs/**)",
+      "Edit(./.claude/**)",
+      "Write(./.env)",
+      "Write(./dados/**)",
+      "Write(./exports/**)",
+      "Write(./cvs/**)",
+      "Write(./.claude/**)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push origin main:*)",
+      "Bash(printenv:*)",
+      "Bash(pre-commit uninstall:*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Read|Edit|MultiEdit|Write|NotebookEdit|Glob|Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/guarda.py\" pre"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "WebFetch|WebSearch|mcp__(?!hearthbot).*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/guarda.py\" pos"
+          }
+        ]
+      }
+    ]
+  }
+}

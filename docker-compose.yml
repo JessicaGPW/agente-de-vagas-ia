@@ -1,0 +1,25 @@
+# Banco de dados local. Suba com: docker compose up -d banco
+services:
+  banco:
+    # Versão exata + digest (impressão digital): a imagem não muda por baixo sem um PR.
+    # O Dependabot propõe a atualização toda semana (ADR-0016).
+    image: postgres:17.12-alpine3.24@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: agente
+      POSTGRES_DB: vagas
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}
+    ports:
+      # Só o seu computador acessa (127.0.0.1); ninguém da rede local.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - dados_banco:/var/lib/postgresql/data
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agente -d vagas"]
+      interval: 10s
+      retries: 5
+
+volumes:
+  dados_banco:

@@ -1,0 +1,21 @@
+# Critérios fixos de vaga (regras baratas, sem IA). EXEMPLO: edite com os SEUS critérios.
+# Refinamentos sugeridos pelo agente e aprovados por você ficam em dados/refinamentos.json
+# (local, fora do Git) e são somados a estes.
+# A pretensão salarial é dado pessoal: fica no .env (PRETENSAO_SALARIAL_MINIMA), não aqui.
+
+modalidades_aceitas = ["remoto"]
+
+# Vagas cujo título contém algum destes termos são descartadas (sem diferenciar maiúsculas).
+termos_excluidos_titulo = [
+  "banco de talentos",
+  "estagio",       # pega "Estágio" e "Programa de Estágio" (acentos são ignorados)
+  "estagiari",     # pega "Estagiário" e "Estagiária"
+  "vagas afirmativas",  # seção geral de cadastro, funciona como banco de talentos
+]
+
+# Níveis aceitos no título. "Pleno/Sênior" passa porque aceita pleno.
+# "nao_informado" = título sem nível (ex.: "Business Analyst"): passa e a IA avalia depois.
+senioridades_aceitas = ["junior", "pleno", "nao_informado"]
+
+# Descartar vagas que deixam claro que não exigem graduação.
+exigir_graduacao = true

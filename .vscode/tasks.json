@@ -1,0 +1,36 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Verificar ambiente",
+      "type": "shell",
+      "command": ".\\.venv\\Scripts\\python.exe -m agente_vagas verificar",
+      "problemMatcher": []
+    },
+    {
+      "label": "Testes",
+      "type": "shell",
+      "command": ".\\.venv\\Scripts\\python.exe -m pytest",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Checagem completa (lint, tipos, segurança, testes)",
+      "type": "shell",
+      "command": ".\\scripts\\checar.ps1",
+      "problemMatcher": []
+    },
+    {
+      "label": "Subir banco (Docker)",
+      "type": "shell",
+      "command": "docker compose up -d banco",
+      "problemMatcher": []
+    },
+    {
+      "label": "Parar banco (Docker)",
+      "type": "shell",
+      "command": "docker compose down",
+      "problemMatcher": []
+    }
+  ]
+}

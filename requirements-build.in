@@ -1,0 +1,3 @@
+# Ferramenta que monta o pacote (instalada com hash, como o resto).
+hatchling>=1.25
+editables>=0.5
