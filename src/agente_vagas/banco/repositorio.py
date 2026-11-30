@@ -5,9 +5,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from sqlalchemy import func, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
-from agente_vagas.banco.modelos import VagaRegistro
+from agente_vagas.banco.modelos import BilheteUsado, VagaRegistro
 from agente_vagas.dominio.vaga import Vaga
 from agente_vagas.seguranca.texto_externo import Suspeita
 
@@ -228,3 +229,24 @@ class RepositorioVagas:
                     )
                 )
             )
+
+
+class RegistroDeBilhetesNoBanco:
+    """Uso único dos bilhetes de aprovação, gravado no banco (ADR-0021).
+
+    Atômico: é só um INSERT na chave primária. Se dois programas tentarem usar o
+    mesmo bilhete ao mesmo tempo, o banco aceita um e recusa o outro.
+    """
+
+    def __init__(self, sessoes: sessionmaker[Session]) -> None:
+        self._sessoes = sessoes
+
+    def consumir(self, nonce: str, expira_em: datetime) -> bool:
+        try:
+            with self._sessoes.begin() as sessao:
+                sessao.add(
+                    BilheteUsado(nonce=nonce, usado_em=datetime.now(UTC), expira_em=expira_em)
+                )
+        except IntegrityError:
+            return False
+        return True

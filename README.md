@@ -328,8 +328,9 @@ pip install --require-hashes -r requirements-dev.txt
 pip install --no-deps --no-build-isolation -e .
 cp .env.exemplo .env
 python -m agente_vagas gerar-chave                    # cole em CHAVE_CRIPTOGRAFIA
-python -m agente_vagas gerar-chave --tipo autorizacao # cole as duas em CHAVE_AUTORIZACAO_PRIVADA e _PUBLICA
+python -m agente_vagas gerar-chave --tipo autorizacao # grava a privada em dados/; cole a pública em CHAVE_AUTORIZACAO_PUBLICA
 chmod 600 .env
+chmod 700 dados
 docker compose up -d banco
 ```
 

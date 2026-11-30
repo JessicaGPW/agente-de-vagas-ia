@@ -28,15 +28,24 @@ if (-not (Test-Path ".env")) {
         Set-Content ".env" -Encoding utf8
     Write-Host "   .env criado com chaves aleatórias." -ForegroundColor Green
 }
-# Par de chaves das autorizações (ADR-0009). Também atualiza um .env antigo.
-if (-not (Select-String -Path ".env" -Pattern "^CHAVE_AUTORIZACAO_PRIVADA=\S" -Quiet)) {
-    $par = (& $py -m agente_vagas gerar-chave --tipo autorizacao) -split " "
-    $linhas = Get-Content ".env" | Where-Object { $_ -notmatch "^CHAVE_AUTORIZACAO(_PRIVADA|_PUBLICA)?=" }
-    $linhas += "CHAVE_AUTORIZACAO_PRIVADA=$($par[0])"
-    $linhas += "CHAVE_AUTORIZACAO_PUBLICA=$($par[1])"
-    $linhas | Set-Content ".env" -Encoding utf8
-    Write-Host "   Par de chaves de autorização criado (a antiga CHAVE_AUTORIZACAO foi removida)." -ForegroundColor Green
+# Par de chaves das autorizações (ADR-0009 e ADR-0021). A PÚBLICA fica no .env; a PRIVADA
+# fica sozinha em dados\chave-aprovacao.key, fora do .env que todos os agentes leem.
+if (-not (Test-Path "dados")) { New-Item -ItemType Directory "dados" | Out-Null }
+$arquivoChave = "dados\chave-aprovacao.key"
+$antiga = Select-String -Path ".env" -Pattern "^CHAVE_AUTORIZACAO_PRIVADA=(\S+)" | Select-Object -First 1
+if ($antiga -and -not (Test-Path $arquivoChave)) {
+    # .env antigo: move a chave privada para o arquivo próprio, sem trocar o par.
+    Set-Content $arquivoChave $antiga.Matches[0].Groups[1].Value -Encoding ascii
+    Write-Host "   Chave privada movida do .env para $arquivoChave (ADR-0021)." -ForegroundColor Green
 }
+$linhas = Get-Content ".env" | Where-Object { $_ -notmatch "^CHAVE_AUTORIZACAO(_PRIVADA)?=" }
+if (-not (Test-Path $arquivoChave)) {
+    $publica = (& $py -m agente_vagas gerar-chave --tipo autorizacao).Trim()
+    $linhas = $linhas | Where-Object { $_ -notmatch "^CHAVE_AUTORIZACAO_PUBLICA=" }
+    $linhas += "CHAVE_AUTORIZACAO_PUBLICA=$publica"
+    Write-Host "   Par de chaves de aprovação criado (privada em $arquivoChave)." -ForegroundColor Green
+}
+$linhas | Set-Content ".env" -Encoding utf8
 # Só o seu usuário do Windows pode ler o .env e as pastas com dados pessoais.
 # Roda sempre (não só na criação), para corrigir permissões alteradas sem querer.
 icacls ".env" /inheritance:r /grant:r "$($env:USERNAME):(R,W)" | Out-Null

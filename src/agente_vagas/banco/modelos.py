@@ -48,3 +48,17 @@ class VagaRegistro(Base):
 
     # Quando o Telegram avisou desta vaga (ADR-0020): cada vaga é alertada uma vez só.
     alertado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class BilheteUsado(Base):
+    """Bilhetes de aprovação já usados (ADR-0009 e ADR-0021).
+
+    O nonce é a chave primária: gravar o mesmo bilhete duas vezes falha no próprio
+    banco, mesmo com dois programas tentando ao mesmo tempo. Sobrevive a reinícios.
+    """
+
+    __tablename__ = "bilhetes_usados"
+
+    nonce: Mapped[str] = mapped_column(String(64), primary_key=True)
+    usado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expira_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))

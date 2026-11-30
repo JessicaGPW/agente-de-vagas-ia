@@ -2,11 +2,13 @@
 
 import argparse
 import logging
+import re
+import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from agente_vagas import __version__
-from agente_vagas.config import obter_configuracao
+from agente_vagas.config import RAIZ_PROJETO, obter_configuracao
 from agente_vagas.seguranca.autorizacao import gerar_par_de_chaves
 from agente_vagas.seguranca.cripto import gerar_chave
 from agente_vagas.seguranca.logs import configurar_logs
@@ -27,13 +29,35 @@ CODIGO_VALIDO = r"[A-Za-z0-9_-]{1,100}"
 MAX_CVS_POR_VEZ = 5
 
 
+def _privada_ainda_no_env() -> bool:
+    env = RAIZ_PROJETO / ".env"
+    if not env.exists():
+        return False
+    linhas = env.read_text(encoding="utf-8", errors="ignore").splitlines()
+    return any(re.match(r"\s*CHAVE_AUTORIZACAO_PRIVADA\s*=\s*\S", linha) for linha in linhas)
+
+
+def _gerar_par_de_aprovacao() -> int:
+    """Grava a chave privada em dados/ (só o seu usuário lê) e mostra só a pública."""
+    arquivo = obter_configuracao().arquivo_chave_aprovacao
+    if arquivo.exists():
+        print("Já existe uma chave privada de aprovação; nada foi trocado.", file=sys.stderr)
+        return 1
+    privada, publica = gerar_par_de_chaves()
+    arquivo.parent.mkdir(parents=True, exist_ok=True)
+    arquivo.write_text(privada + "\n", encoding="utf-8")
+    arquivo.chmod(0o600)
+    print(publica)
+    return 0
+
+
 def _verificar() -> int:
     """Confere se o ambiente está pronto, sem nunca mostrar valores de segredos."""
     cfg = obter_configuracao()
     itens = {
         "ANTHROPIC_API_KEY ou OPENROUTER_API_KEY": cfg.anthropic_api_key or cfg.openrouter_api_key,
         "CHAVE_CRIPTOGRAFIA": cfg.chave_criptografia,
-        "CHAVE_AUTORIZACAO_PRIVADA": cfg.chave_autorizacao_privada,
+        "Chave privada de aprovação (dados/)": cfg.arquivo_chave_aprovacao.exists() or None,
         "CHAVE_AUTORIZACAO_PUBLICA": cfg.chave_autorizacao_publica,
         "DATABASE_URL": cfg.database_url,
         "TELEGRAM_BOT_TOKEN": cfg.telegram_bot_token,
@@ -42,6 +66,11 @@ def _verificar() -> int:
     for nome, valor in itens.items():
         print(f"  {'OK ' if valor else '-- '} {nome}")
     print(f"  OK  Lista de domínios: {cfg.arquivo_dominios.exists()}")
+    if _privada_ainda_no_env():
+        print(
+            "  !!  CHAVE_AUTORIZACAO_PRIVADA ainda está no .env. Rode .\\scripts\\configurar.ps1"
+            " para movê-la para dados\\ (ADR-0021)."
+        )
     if faltando:
         print(f"\nAinda faltam {len(faltando)} itens no .env (normal nas primeiras etapas).")
     return _verificar_computador()
@@ -927,7 +956,7 @@ def main(argv: list[str] | None = None) -> int:
         "--tipo",
         choices=["dados", "autorizacao"],
         default="dados",
-        help="dados: chave de criptografia; autorizacao: par privada/pública (ADR-0009)",
+        help="dados: chave de criptografia; autorizacao: privada em dados/, mostra a pública",
     )
     p_col = sub.add_parser("coletar", help="Busca as vagas de hoje e mostra no terminal")
     p_col.add_argument("--forcar", action="store_true", help="Coleta de novo no mesmo dia")
@@ -996,8 +1025,7 @@ def main(argv: list[str] | None = None) -> int:
         return _notificar(args.acao)
     if args.comando == "gerar-chave":
         if args.tipo == "autorizacao":
-            privada, publica = gerar_par_de_chaves()
-            print(f"{privada} {publica}")
+            return _gerar_par_de_aprovacao()
         else:
             print(gerar_chave())
         return 0

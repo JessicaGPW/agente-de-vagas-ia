@@ -15,7 +15,7 @@ from agente_vagas.banco.conexao import (
     normalizar_url,
 )
 from agente_vagas.banco.modelos import Base
-from agente_vagas.banco.repositorio import RepositorioVagas
+from agente_vagas.banco.repositorio import RegistroDeBilhetesNoBanco, RepositorioVagas
 from agente_vagas.dominio.vaga import Modalidade, Vaga
 
 
@@ -43,6 +43,7 @@ def repo(request: pytest.FixtureRequest, tmp_path: Path) -> RepositorioVagas:
     engine = criar_engine(url)
     with engine.begin() as conexao:  # começa do zero
         conexao.execute(text("DROP TABLE IF EXISTS vagas"))
+        conexao.execute(text("DROP TABLE IF EXISTS bilhetes_usados"))
         conexao.execute(text("DROP TABLE IF EXISTS alembic_version"))
     atualizar_estrutura(engine)
     return RepositorioVagas(fabrica_de_sessoes(engine))
@@ -155,3 +156,49 @@ def test_injecao_sql_em_texto_da_vaga_e_gravada_como_texto(repo: RepositorioVaga
     (gravada,) = repo.aprovadas_ativas()
     assert gravada.titulo == ataque
     assert repo.descricoes_conhecidas("radix' OR '1'='1") == {}
+
+
+def _registro_de_bilhetes(repo: RepositorioVagas) -> RegistroDeBilhetesNoBanco:
+    return RegistroDeBilhetesNoBanco(repo._sessoes)
+
+
+def test_bilhete_usado_fica_gravado_mesmo_depois_de_reiniciar(repo: RepositorioVagas) -> None:
+    """ADR-0021: o uso único sobrevive ao programa fechar (antes era só em memória)."""
+    expira = datetime.now(UTC) + timedelta(hours=24)
+    assert _registro_de_bilhetes(repo).consumir("nonce-1", expira) is True
+    reiniciado = _registro_de_bilhetes(repo)  # objeto novo, mesmo banco
+    assert reiniciado.consumir("nonce-1", expira) is False
+    assert reiniciado.consumir("nonce-2", expira) is True
+
+
+def test_bilhete_no_banco_e_atomico_sob_concorrencia(repo: RepositorioVagas) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    if repo._sessoes.kw["bind"].dialect.name == "sqlite":
+        pytest.skip("SQLite não aceita escrita concorrente; o teste roda no PostgreSQL do CI")
+    registro = _registro_de_bilhetes(repo)
+    expira = datetime.now(UTC) + timedelta(hours=24)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        resultados = list(pool.map(lambda _: registro.consumir("mesmo", expira), range(40)))
+    assert resultados.count(True) == 1
+
+
+def test_validar_e_consumir_com_registro_no_banco(repo: RepositorioVagas) -> None:
+    from agente_vagas.seguranca.autorizacao import (
+        AutorizacaoInvalida,
+        emitir,
+        gerar_par_de_chaves,
+        hash_do_pacote,
+        validar_e_consumir,
+    )
+
+    privada, publica = gerar_par_de_chaves()
+    pacote = hash_do_pacote(b"cv", {})
+    bilhete = emitir(privada, "candidatar", "radix:1", pacote, timedelta(hours=1))
+    validar_e_consumir(
+        publica, bilhete, "candidatar", "radix:1", pacote, _registro_de_bilhetes(repo)
+    )
+    with pytest.raises(AutorizacaoInvalida, match="já foi usada"):
+        validar_e_consumir(
+            publica, bilhete, "candidatar", "radix:1", pacote, _registro_de_bilhetes(repo)
+        )

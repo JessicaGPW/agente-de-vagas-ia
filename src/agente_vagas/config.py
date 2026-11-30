@@ -38,8 +38,9 @@ class Configuracao(BaseSettings):
     chave_criptografia: SecretStr | None = None
     # Par de chaves Ed25519 das autorizações de candidatura (ADR-0009). Gere com:
     #   python -m agente_vagas gerar-chave --tipo autorizacao
-    # A PRIVADA assina e fica só com o portão de aprovação; os agentes recebem só a PÚBLICA.
-    chave_autorizacao_privada: SecretStr | None = None
+    # A PÚBLICA confere e fica aqui. A PRIVADA assina e NÃO fica no .env nem nesta
+    # configuração: ela mora em `arquivo_chave_aprovacao` e só o portão de aprovação a
+    # lê, na hora de assinar (ADR-0021).
     chave_autorizacao_publica: str | None = None
 
     # Dado pessoal: fica só no .env. Usada apenas quando a vaga informa salário.
@@ -64,7 +65,7 @@ class Configuracao(BaseSettings):
     nota_alerta: int = Field(default=80, ge=0, le=100)
     # Vagas com nota ATS abaixo disto ficam fora da lista e do CV (ADR-0018).
     nota_minima: int = Field(default=50, ge=0, le=100)
-    validade_autorizacao_horas: int = Field(default=24, ge=1, le=72)
+    validade_autorizacao_horas: int = Field(default=24, ge=1, le=24)  # REGRAS.md, regra 3
 
     @field_validator("modelo_analise_openrouter", "modelo_cv_openrouter")
     @classmethod
@@ -79,6 +80,7 @@ class Configuracao(BaseSettings):
     arquivo_empresas: Path = RAIZ_PROJETO / "config" / "empresas.toml"
     arquivo_refinamentos: Path = RAIZ_PROJETO / "dados" / "refinamentos.json"
     arquivo_perfil: Path = RAIZ_PROJETO / "dados" / "perfil.enc"
+    arquivo_chave_aprovacao: Path = RAIZ_PROJETO / "dados" / "chave-aprovacao.key"
     arquivo_candidaturas: Path = RAIZ_PROJETO / "dados" / "candidaturas.enc"
     pasta_exports: Path = RAIZ_PROJETO / "exports"
     pasta_cvs: Path = RAIZ_PROJETO / "cvs"
