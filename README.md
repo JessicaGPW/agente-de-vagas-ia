@@ -65,6 +65,7 @@ Eu documentei cada pedaço, com diagrama e em português simples, para quem quis
 - [macOS e Linux](#macos-e-linux)
 - [Problemas comuns](#problemas-comuns)
 - [Quer mudar o projeto?](#quer-mudar-o-projeto)
+- [Licença](#licença)
 
 ## O que tem na pasta
 
@@ -369,3 +370,7 @@ O projeto foi feito para ser mexido com a ajuda de uma IA (eu uso o [Claude Code
 Quer acompanhar outra plataforma de vagas além da InHire? Cada site é um arquivo em `src/agente_vagas/conectores/`, todos seguindo o mesmo contrato (`base.py`). Peça para a IA criar um novo e liberar o domínio em `config/dominios_permitidos.toml`.
 
 Se você usar esse modelo na sua busca de emprego, me conta como foi! Me chama no [LinkedIn](https://www.linkedin.com/in/SEU-PERFIL). Boa sorte na sua busca. 💜
+
+## Licença
+
+Este modelo usa a licença [PolyForm Noncommercial 1.0.0](LICENSE.md). Em português simples: **você pode usar, copiar e adaptar de graça na sua própria busca de emprego** (e em estudos, ONGs e escolas). O que não pode é vender o projeto, ou oferecer como serviço pago, sem combinar comigo antes. Quer usar comercialmente? Me chama.
