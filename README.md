@@ -1,5 +1,7 @@
 # Agente de vagas com IA: o seu time particular de busca de emprego
 
+![agente de vagas ia](docs/img/social-preview.png)
+
 Oi! Eu sou a Jessy, e este é o projeto que eu construí para organizar a minha própria busca de emprego. Ele virou um time de agentes de IA que trabalha para mim todo dia: procura vagas nas empresas que eu escolhi, joga fora o que não tem nada a ver comigo, dá uma nota de 0 a 100 para cada vaga comparando com o meu currículo, me avisa no Telegram quando aparece uma vaga muito boa e monta um CV sob medida para a vaga que eu escolher.
 
 Muita gente me perguntou como fazer igual, então eu tirei tudo o que era meu (CV, histórico, chaves, critérios) e deixei aqui um **modelo pronto para você usar na sua carreira**. Você não precisa saber programar: se conseguir copiar e colar comandos, consegue rodar.
