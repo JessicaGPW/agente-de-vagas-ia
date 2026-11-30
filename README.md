@@ -17,6 +17,8 @@ flowchart LR
     E --> F["CV sob medida<br/>em DOCX e PDF"]
 ```
 
+**ATS** quer dizer _Applicant Tracking System_ (sistema de acompanhamento de candidatos): é o programa que as empresas usam para receber os currículos e filtrar por palavras-chave e requisitos antes de uma pessoa ler. O agente imita essa triagem para te dizer o quanto você combina com cada vaga, e monta um CV que esse sistema consegue ler bem.
+
 | Etapa         | O que acontece                                                                                 | Custa?                 |
 | ------------- | ---------------------------------------------------------------------------------------------- | ---------------------- |
 | Busca         | Uma vez por dia, lê as páginas de carreira das empresas que você listou                        | Grátis                 |
