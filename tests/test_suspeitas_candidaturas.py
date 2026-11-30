@@ -1,5 +1,6 @@
 """Nota mínima, histórico de bloqueios (vagas suspeitas) e histórico de candidaturas."""
 
+import os
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -151,3 +152,41 @@ def test_historico_de_candidaturas_cifrado(
     assert "já está no histórico" in saida and "futuro" in saida and "AAAA-MM-DD" in saida
     bruto = (tmp_path / "candidaturas.enc").read_text(encoding="ascii")
     assert "Dev boa" not in bruto and codigo not in bruto  # cifrado em disco
+
+
+def test_nota_do_perfil_antigo_aparece_marcada_e_barra_o_cv(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Perfil novo importado: as notas antigas ficam marcadas até rodar `analisar` de novo."""
+    from datetime import UTC, datetime
+
+    from agente_vagas.analise.perfil_para_ia import perfil_para_ia, versao_do_perfil
+    from agente_vagas.perfil.armazenamento import salvar_perfil
+    from agente_vagas.perfil.modelo import Contato, PerfilMestre
+    from agente_vagas.seguranca.cripto import Cofre
+
+    repo = _ambiente(tmp_path, monkeypatch)  # notas gravadas com o perfil "v1"
+    perfil = PerfilMestre(
+        importado_em=datetime.now(UTC),
+        contato=Contato(nome="Maria Teste"),
+        habilidades=["Python"],
+    )
+    salvar_perfil(perfil, tmp_path / "perfil.enc", Cofre([os.environ["CHAVE_CRIPTOGRAFIA"]]))
+    codigo = next(v.id_externo[:8] for v in repo.aprovadas_ativas() if v.id_externo == "boa")
+
+    assert main(["vagas"]) == 0
+    saida = capsys.readouterr().out
+    assert " 72*  [" in saida
+    assert "2 vaga(s), contando as de nota baixa" in saida  # a de 72 e a de 35
+
+    assert main(["cv", codigo]) == 1
+    assert "perfil antigo" in capsys.readouterr().out
+
+    # Depois de reclassificar com o perfil atual, a marca some.
+    atual = versao_do_perfil(perfil_para_ia(perfil))
+    chave = next(v.chave_unica for v in repo.aprovadas_ativas() if v.id_externo == "boa")
+    repo.gravar_analise(chave, 80, "x", atual)
+    assert main(["vagas"]) == 0
+    saida = capsys.readouterr().out
+    assert " 80   [" in saida
+    assert "1 vaga(s), contando as de nota baixa" in saida

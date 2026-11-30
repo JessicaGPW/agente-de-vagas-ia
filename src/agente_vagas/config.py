@@ -36,10 +36,8 @@ class Configuracao(BaseSettings):
     # Chave Fernet (base64) para cifrar dados pessoais. Gere com:
     #   python -m agente_vagas gerar-chave
     chave_criptografia: SecretStr | None = None
-    # Par de chaves Ed25519 das autorizações de candidatura (ADR-0009). Gere com:
-    #   python -m agente_vagas gerar-chave --tipo autorizacao
-    # A PRIVADA assina e fica só com o portão de aprovação; os agentes recebem só a PÚBLICA.
-    chave_autorizacao_privada: SecretStr | None = None
+    # Chave PÚBLICA das autorizações de candidatura (ADR-0009): só confere bilhetes.
+    # A PRIVADA, que assina, não fica aqui: fica em portao.env (ADR-0021).
     chave_autorizacao_publica: str | None = None
 
     # Dado pessoal: fica só no .env. Usada apenas quando a vaga informa salário.
@@ -64,7 +62,7 @@ class Configuracao(BaseSettings):
     nota_alerta: int = Field(default=80, ge=0, le=100)
     # Vagas com nota ATS abaixo disto ficam fora da lista e do CV (ADR-0018).
     nota_minima: int = Field(default=50, ge=0, le=100)
-    validade_autorizacao_horas: int = Field(default=24, ge=1, le=72)
+    validade_autorizacao_horas: int = Field(default=24, ge=1, le=24)  # REGRAS.md, regra 3
 
     @field_validator("modelo_analise_openrouter", "modelo_cv_openrouter")
     @classmethod
@@ -87,3 +85,36 @@ class Configuracao(BaseSettings):
 @lru_cache
 def obter_configuracao() -> Configuracao:
     return Configuracao()
+
+
+ARQUIVO_PORTAO = RAIZ_PROJETO / "portao.env"
+NOME_CHAVE_PRIVADA = "CHAVE_AUTORIZACAO_PRIVADA"
+
+
+class ConfiguracaoPortao(BaseSettings):
+    """Só o portão de aprovação lê isto (ADR-0021).
+
+    A chave que ASSINA autorizações fica num arquivo separado, `portao.env`. A rotina,
+    a análise, o CV e o Candidator leem só o `.env`, então essa chave nunca entra na
+    memória deles. Se um desses processos for enganado ou tiver um defeito, ele não tem
+    a chave para fabricar uma aprovação.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=ARQUIVO_PORTAO,
+        env_file_encoding="utf-8",
+        extra="ignore",
+        env_ignore_empty=True,
+    )
+
+    chave_autorizacao_privada: SecretStr | None = None
+
+
+def chave_privada_no_env_principal(arquivo: Path | None = None) -> bool:
+    """True se a chave privada ainda está no .env dos agentes (deveria estar em portao.env)."""
+    arquivo = arquivo or RAIZ_PROJETO / ".env"
+    if not arquivo.exists():
+        return False
+    padrao = re.compile(rf"^\s*{NOME_CHAVE_PRIVADA}\s*=\s*\S")
+    with arquivo.open(encoding="utf-8-sig") as linhas:
+        return any(padrao.match(linha) for linha in linhas)

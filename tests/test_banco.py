@@ -43,6 +43,7 @@ def repo(request: pytest.FixtureRequest, tmp_path: Path) -> RepositorioVagas:
     engine = criar_engine(url)
     with engine.begin() as conexao:  # começa do zero
         conexao.execute(text("DROP TABLE IF EXISTS vagas"))
+        conexao.execute(text("DROP TABLE IF EXISTS bilhetes_usados"))
         conexao.execute(text("DROP TABLE IF EXISTS alembic_version"))
     atualizar_estrutura(engine)
     return RepositorioVagas(fabrica_de_sessoes(engine))
@@ -54,11 +55,12 @@ def test_normalizar_url() -> None:
     assert normalizar_url("sqlite:///x.db") == "sqlite:///x.db"
 
 
-def test_migracao_cria_as_mesmas_colunas_do_modelo(tmp_path: Path) -> None:
+@pytest.mark.parametrize("tabela", ["vagas", "bilhetes_usados"])
+def test_migracao_cria_as_mesmas_colunas_do_modelo(tmp_path: Path, tabela: str) -> None:
     engine = criar_engine(f"sqlite:///{tmp_path / 'm.db'}")
     atualizar_estrutura(engine)
-    no_banco = {c["name"] for c in inspect(engine).get_columns("vagas")}
-    no_modelo = set(Base.metadata.tables["vagas"].columns.keys())
+    no_banco = {c["name"] for c in inspect(engine).get_columns(tabela)}
+    no_modelo = set(Base.metadata.tables[tabela].columns.keys())
     assert no_banco == no_modelo
 
 

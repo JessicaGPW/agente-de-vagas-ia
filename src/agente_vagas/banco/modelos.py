@@ -48,3 +48,22 @@ class VagaRegistro(Base):
 
     # Quando o Telegram avisou desta vaga (ADR-0020): cada vaga é alertada uma vez só.
     alertado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class BilheteUsado(Base):
+    """Bilhete de autorização já usado: uso único + trilha de auditoria (ADR-0021).
+
+    `nonce` é a chave primária: o INSERT falha se o bilhete já foi usado, mesmo com
+    dois processos ao mesmo tempo. Ação, vaga e impressão do pacote dizem o que a pessoa usuária
+    aprovou; como formam o histórico de candidaturas (dado pessoal, regra 2), ficam
+    cifrados em `detalhes`. Datas e resultado ficam abertos para conferência.
+    """
+
+    __tablename__ = "bilhetes_usados"
+
+    nonce: Mapped[str] = mapped_column(String(64), primary_key=True)
+    emitido_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expira_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    usado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    resultado: Mapped[str | None] = mapped_column(String(20))
+    detalhes: Mapped[str] = mapped_column(Text)

@@ -6,7 +6,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from agente_vagas import __version__
-from agente_vagas.config import obter_configuracao
+from agente_vagas.config import (
+    ConfiguracaoPortao,
+    chave_privada_no_env_principal,
+    obter_configuracao,
+)
 from agente_vagas.seguranca.autorizacao import gerar_par_de_chaves
 from agente_vagas.seguranca.cripto import gerar_chave
 from agente_vagas.seguranca.logs import configurar_logs
@@ -33,7 +37,6 @@ def _verificar() -> int:
     itens = {
         "ANTHROPIC_API_KEY ou OPENROUTER_API_KEY": cfg.anthropic_api_key or cfg.openrouter_api_key,
         "CHAVE_CRIPTOGRAFIA": cfg.chave_criptografia,
-        "CHAVE_AUTORIZACAO_PRIVADA": cfg.chave_autorizacao_privada,
         "CHAVE_AUTORIZACAO_PUBLICA": cfg.chave_autorizacao_publica,
         "DATABASE_URL": cfg.database_url,
         "TELEGRAM_BOT_TOKEN": cfg.telegram_bot_token,
@@ -42,8 +45,15 @@ def _verificar() -> int:
     for nome, valor in itens.items():
         print(f"  {'OK ' if valor else '-- '} {nome}")
     print(f"  OK  Lista de domínios: {cfg.arquivo_dominios.exists()}")
+    portao = ConfiguracaoPortao().chave_autorizacao_privada
+    print(f"  {'OK ' if portao else '-- '} CHAVE_AUTORIZACAO_PRIVADA (em portao.env)")
+    if portao is None:
+        faltando.append("CHAVE_AUTORIZACAO_PRIVADA")
+    if chave_privada_no_env_principal():
+        print("\n  !! A CHAVE_AUTORIZACAO_PRIVADA ainda está no .env (ADR-0021).")
+        print("     Rode .\\scripts\\configurar.ps1: ele move a chave para portao.env.")
     if faltando:
-        print(f"\nAinda faltam {len(faltando)} itens no .env (normal nas primeiras etapas).")
+        print(f"\nAinda faltam {len(faltando)} itens (normal nas primeiras etapas).")
     return _verificar_computador()
 
 
@@ -59,7 +69,7 @@ def _verificar_computador() -> int:
         print(f"\n  !! O projeto está dentro de uma pasta sincronizada ({servico}).")
         print("     O .env e o export do LinkedIn iriam para a nuvem. Mova o projeto para")
         print("     uma pasta fora dela, por exemplo C:\\projetos\\agente-vagas.")
-    for nome in (".env", "dados", "exports", "cvs"):
+    for nome in (".env", "portao.env", "dados", "exports", "cvs"):
         outros = acesso_de_outros(RAIZ_PROJETO / nome)
         if outros:
             problemas += 1
@@ -182,6 +192,26 @@ def _avisar_suspeitas(fonte: str, vagas: "list[Vaga]") -> "dict[str, Suspeita]":
     return suspeitas
 
 
+def _versao_do_perfil_salvo(cofre: "Cofre | None") -> str | None:
+    """Impressão digital do perfil salvo, para saber se a nota de uma vaga é do perfil atual.
+
+    None se não houver perfil legível (aí não dá para comparar, e nada é marcado).
+    """
+    from pydantic import ValidationError
+
+    from agente_vagas.analise.perfil_para_ia import perfil_para_ia, versao_do_perfil
+    from agente_vagas.perfil.armazenamento import carregar_perfil
+    from agente_vagas.seguranca.cripto import ErroCriptografia
+
+    arquivo = obter_configuracao().arquivo_perfil
+    if cofre is None or not arquivo.exists():
+        return None
+    try:
+        return versao_do_perfil(perfil_para_ia(carregar_perfil(arquivo, cofre)))
+    except (ErroCriptografia, ValidationError, ValueError, OSError):
+        return None
+
+
 def _vagas(detalhes: bool) -> int:
     """Lista as vagas ativas que passaram no filtro, da maior nota ATS para a menor."""
     import json
@@ -192,10 +222,18 @@ def _vagas(detalhes: bool) -> int:
     repo = _repositorio()
     if repo is None:
         return 1
-    cofre = _cofre() if detalhes else None
+    cfg = obter_configuracao()
+    cofre = _cofre() if detalhes or cfg.chave_criptografia else None
     if detalhes and cofre is None:
         return 1
-    nota_minima = obter_configuracao().nota_minima
+    versao_atual = _versao_do_perfil_salvo(cofre)
+
+    def antiga(v: "VagaRegistro") -> bool:
+        if versao_atual is None or v.nota_ats is None:
+            return False
+        return v.versao_perfil != versao_atual
+
+    nota_minima = cfg.nota_minima
     todas = repo.aprovadas_ativas()
     suspeitas = [v for v in todas if v.sinais_suspeitos]
     baixas = [v for v in todas if not v.sinais_suspeitos and (v.nota_ats or 0) < nota_minima]
@@ -204,6 +242,7 @@ def _vagas(detalhes: bool) -> int:
     print(f"{len(vagas)} vagas ativas que passaram no filtro (nota {nota_minima} ou mais):")
     for v in vagas:
         nota = f"{v.nota_ats:3d}" if v.nota_ats is not None else "  -"
+        nota += "*" if antiga(v) else " "
         codigo = v.id_externo[:TAMANHO_CODIGO]
         print(
             f"  {nota}  [{codigo}] {limpar(v.titulo)} ({v.fonte}, desde {v.primeira_vez_em:%d/%m})"
@@ -218,6 +257,12 @@ def _vagas(detalhes: bool) -> int:
             print(f"       {analise['resumo']}")
             if analise["lacunas"]:
                 print(f"       Lacunas: {'; '.join(analise['lacunas'][:3])}")
+    antigas = sum(antiga(v) for v in todas if not v.sinais_suspeitos)
+    if antigas:
+        print(
+            f"\n* = nota dada com o perfil antigo ({antigas} vaga(s), contando as de nota baixa)."
+            " Reclassifique com: python -m agente_vagas analisar"
+        )
     if any(v.nota_ats is None for v in vagas):
         print("\n'-' = ainda sem nota. Rode: python -m agente_vagas analisar")
     elif vagas and not detalhes:
@@ -355,6 +400,11 @@ def _analisar(totais: dict[str, float] | None = None) -> int:
     print(f" (custo estimado: US$ {custo:.4f})" if custo is not None else "")
     if falhas:
         print(f"{falhas} vaga(s) sem nota; serão tentadas de novo na próxima rodada.")
+    if len(pendentes) == cfg.limite_analises_por_rodada:
+        print(
+            f"Esta rodada parou no limite de {cfg.limite_analises_por_rodada} vagas"
+            " (LIMITE_ANALISES_POR_RODADA). Rode analisar de novo para continuar."
+        )
     print("Veja a lista ordenada com: python -m agente_vagas vagas --detalhes")
     return 0
 
@@ -393,6 +443,7 @@ def _cv(codigos: list[str]) -> int:
     repo = _repositorio()
     if repo is None:
         return 1
+    versao_atual = _versao_do_perfil_salvo(cofre)
     escolhidas = []
     for codigo in codigos:
         achadas = repo.buscar_por_codigo(codigo)
@@ -407,6 +458,10 @@ def _cv(codigos: list[str]) -> int:
             print(
                 f"A vaga {codigo} é suspeita e fica de fora. Veja: python -m agente_vagas suspeitas"
             )
+            return 1
+        if versao_atual and vaga.nota_ats is not None and vaga.versao_perfil != versao_atual:
+            print(f"A nota da vaga {codigo} é do perfil antigo. O perfil mudou depois dela.")
+            print("Reclassifique antes: python -m agente_vagas analisar")
             return 1
         if vaga.nota_ats is not None and vaga.nota_ats < cfg.nota_minima:
             print(f"A vaga {codigo} tem nota {vaga.nota_ats}, abaixo de {cfg.nota_minima}.")

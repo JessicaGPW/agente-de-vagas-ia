@@ -24,6 +24,19 @@ flowchart LR
 | `alertado_em`                                                                         | Quando o Telegram avisou da vaga; cada vaga é avisada uma vez (ADR-0020) |
 | `sinais_suspeitos` / `trecho_suspeito`                                                | Vaga suspeita e o trecho onde o sinal apareceu (ADR-0018)                |
 
+## Tabela `bilhetes_usados` (ADR-0021)
+
+Cada autorização usada vira uma linha. Serve para o bilhete valer uma vez só (mesmo com dois
+programas ao mesmo tempo) e como trilha de auditoria.
+
+| Coluna                     | O que guarda                                       |
+| -------------------------- | -------------------------------------------------- |
+| `nonce`                    | Número único do bilhete; repetido, o banco recusa  |
+| `emitido_em` / `expira_em` | Quando a pessoa usuária aprovou e até quando valia |
+| `usado_em`                 | Quando o Candidator usou                           |
+| `resultado`                | `enviado` ou `falhou`, gravado uma vez             |
+| `detalhes` (cifrada)       | Ação, vaga e impressão digital do pacote aprovado  |
+
 ## Comandos
 
 ```powershell

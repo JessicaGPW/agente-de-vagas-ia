@@ -28,23 +28,38 @@ if (-not (Test-Path ".env")) {
         Set-Content ".env" -Encoding utf8
     Write-Host "   .env criado com chaves aleatórias." -ForegroundColor Green
 }
-# Par de chaves das autorizações (ADR-0009). Também atualiza um .env antigo.
-if (-not (Select-String -Path ".env" -Pattern "^CHAVE_AUTORIZACAO_PRIVADA=\S" -Quiet)) {
+# Par de chaves das autorizações (ADR-0009). A PRIVADA (assina) fica só em portao.env e a
+# PÚBLICA (confere) no .env dos agentes (ADR-0021). Também move a chave de um .env antigo.
+$linhaPrivada = Get-Content ".env" | Where-Object { $_ -match "^CHAVE_AUTORIZACAO_PRIVADA=\S" } | Select-Object -First 1
+$temPortao = (Test-Path "portao.env") -and (Select-String -Path "portao.env" -Pattern "^CHAVE_AUTORIZACAO_PRIVADA=\S" -Quiet)
+if ($linhaPrivada -and -not $temPortao) {
+    @("# Só o portão de aprovação lê este arquivo (ADR-0021). Nunca vai para o Git.", $linhaPrivada) |
+        Set-Content "portao.env" -Encoding utf8
+    $temPortao = $true
+    Write-Host "   Chave privada de autorização movida do .env para portao.env." -ForegroundColor Green
+}
+if ($linhaPrivada) {
+    Get-Content ".env" | Where-Object { $_ -notmatch "^CHAVE_AUTORIZACAO_PRIVADA=" } | Set-Content ".env" -Encoding utf8
+}
+if (-not $temPortao) {
     $par = (& $py -m agente_vagas gerar-chave --tipo autorizacao) -split " "
+    @("# Só o portão de aprovação lê este arquivo (ADR-0021). Nunca vai para o Git.",
+      "CHAVE_AUTORIZACAO_PRIVADA=$($par[0])") | Set-Content "portao.env" -Encoding utf8
     $linhas = Get-Content ".env" | Where-Object { $_ -notmatch "^CHAVE_AUTORIZACAO(_PRIVADA|_PUBLICA)?=" }
-    $linhas += "CHAVE_AUTORIZACAO_PRIVADA=$($par[0])"
     $linhas += "CHAVE_AUTORIZACAO_PUBLICA=$($par[1])"
     $linhas | Set-Content ".env" -Encoding utf8
-    Write-Host "   Par de chaves de autorização criado (a antiga CHAVE_AUTORIZACAO foi removida)." -ForegroundColor Green
+    Write-Host "   Par de chaves de autorização criado (privada em portao.env, pública no .env)." -ForegroundColor Green
 }
 # Só o seu usuário do Windows pode ler o .env e as pastas com dados pessoais.
 # Roda sempre (não só na criação), para corrigir permissões alteradas sem querer.
-icacls ".env" /inheritance:r /grant:r "$($env:USERNAME):(R,W)" | Out-Null
+foreach ($arquivo in @(".env", "portao.env")) {
+    icacls $arquivo /inheritance:r /grant:r "$($env:USERNAME):(R,W)" | Out-Null
+}
 foreach ($pasta in @("dados", "exports", "cvs")) {
     if (-not (Test-Path $pasta)) { New-Item -ItemType Directory $pasta | Out-Null }
     icacls $pasta /inheritance:r /grant:r "$($env:USERNAME):(OI)(CI)F" | Out-Null
 }
-Write-Host "   .env, dados\, exports\ e cvs\ acessíveis só pelo seu usuário." -ForegroundColor Green
+Write-Host "   .env, portao.env, dados\, exports\ e cvs\ acessíveis só pelo seu usuário." -ForegroundColor Green
 
 Write-Host "5/5 Conferindo..." -ForegroundColor Cyan
 .\.venv\Scripts\python.exe -m agente_vagas verificar

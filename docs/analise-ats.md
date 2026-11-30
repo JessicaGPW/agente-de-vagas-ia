@@ -34,6 +34,15 @@ python -m agente_vagas analisar     # dá a nota das vagas novas
 python -m agente_vagas vagas --detalhes
 ```
 
+### Quando o perfil muda
+
+Ao importar um perfil novo (`perfil importar`), as notas antigas não valem mais. O `vagas`
+mostra essas notas com `*` e conta quantas faltam. O `analisar` (e a rotina diária)
+reclassifica essas vagas com o perfil novo, até 30 por rodada
+(`LIMITE_ANALISES_POR_RODADA`). Se avisar que parou no limite, rode de novo. Enquanto a nota
+for do perfil antigo, o `cv` recusa a vaga: primeiro reclassifique, depois gere o CV e se
+candidate.
+
 ## Custo
 
 | O que             | Valor aproximado                                          |
