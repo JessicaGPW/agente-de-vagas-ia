@@ -61,4 +61,4 @@ O provedor (Anthropic ou OpenRouter) é o mesmo da análise ATS: veja
 
 Uma coluna, sem tabelas, sem imagens e com títulos comuns (Resumo, Competências,
 Experiência, Formação...). É o formato que os sistemas ATS leem com menos erro. O PDF usa
-Arial no Windows.
+Arial no Windows e no macOS e Liberation Sans ou DejaVu Sans no Linux.

@@ -141,3 +141,29 @@ def test_scripts_nao_leem_e_gravam_o_mesmo_arquivo_no_mesmo_pipeline() -> None:
     for script in (RAIZ_PROJETO / "scripts").glob("*.ps1"):
         for numero, linha in enumerate(script.read_text("utf-8-sig").splitlines(), 1):
             assert not padrao.search(linha), f"{script.name}:{numero} lê e grava o mesmo arquivo"
+
+
+def test_todo_script_do_windows_tem_o_do_macos_e_linux() -> None:
+    """ADR-0024: quem usa macOS ou Linux tem os mesmos atalhos que quem usa Windows."""
+    pasta = RAIZ_PROJETO / "scripts"
+    ps1 = {s.stem for s in pasta.glob("*.ps1")}
+    sh = {s.stem for s in pasta.glob("*.sh")}
+    assert ps1 == sh, f"Sem par: {sorted(ps1 ^ sh)}"
+
+
+def test_scripts_bash_executaveis_no_git() -> None:
+    """Sem o bit de execução no Git, `./scripts/configurar.sh` dá "permission denied" no Mac."""
+    try:
+        saida = subprocess.run(  # noqa: S603  # nosec B603
+            ["git", "ls-files", "-s", "scripts/*.sh"],  # noqa: S607
+            cwd=RAIZ_PROJETO,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        pytest.skip("Git indisponível")
+    linhas = saida.splitlines()
+    assert linhas, "nenhum script .sh versionado"
+    sem_execucao = [linha.split()[-1] for linha in linhas if not linha.startswith("100755")]
+    assert sem_execucao == [], f"Rode: git update-index --chmod=+x {' '.join(sem_execucao)}"

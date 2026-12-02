@@ -41,4 +41,7 @@
 | DOCX                     | Formato do Word. Dá para abrir, editar e depois salvar como PDF.                                                  |
 | Layout de uma coluna     | CV com o texto de cima para baixo, sem tabelas nem caixas lado a lado; é o que os sistemas ATS leem melhor.       |
 | Agendador de Tarefas     | Programa do Windows que roda um comando sozinho num horário, como um despertador para o computador.               |
+| launchd e cron           | Os "Agendadores de Tarefas" do macOS (`launchd`) e do Linux (`cron`).                                             |
+| Homebrew                 | Instalador de programas do macOS pelo Terminal, como o `winget` do Windows.                                       |
+| chmod                    | Comando do macOS e do Linux que define quem pode ler um arquivo; `chmod 600` deixa só o dono ler e gravar.        |
 | Bot do Telegram          | Conta automática do Telegram, criada no @BotFather, que o projeto usa para mandar mensagens só para você.         |

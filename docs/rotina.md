@@ -6,7 +6,7 @@ manda no seu Telegram um alerta para cada vaga muito boa e um resumo do dia. Dec
 
 ```mermaid
 flowchart LR
-    AG["Agendador do Windows<br/>(15h)"] --> R["rotina"]
+    AG["Agendador do sistema (15h)<br/>Windows, launchd ou cron"] --> R["rotina"]
     R --> C["coletar<br/>(1 vez por dia)"] --> A["analisar"]
     A --> AL{"Nota 80+ e<br/>ainda não avisada?"}
     AL -->|sim| TG["Telegram: alerta"]
@@ -25,6 +25,8 @@ flowchart LR
 
 ## Passo 2: agendar
 
+**Windows** (Agendador de Tarefas):
+
 ```powershell
 .\scripts\agendar-rotina.ps1              # todo dia às 15h
 .\scripts\agendar-rotina.ps1 -Hora 8:30   # outro horário
@@ -32,8 +34,19 @@ flowchart LR
 Start-ScheduledTask -TaskName agente-vagas-rotina   # roda agora, para testar
 ```
 
-O PC precisa estar ligado e o Docker Desktop aberto. Se o PC estiver desligado às 15h, a
-rotina roda quando ele ligar. O registro de cada rodada fica em `dados\logs\`.
+**macOS** (`launchd`) e **Linux** (`cron`), com o mesmo script (ADR-0024):
+
+```bash
+./scripts/agendar-rotina.sh               # todo dia às 15h
+./scripts/agendar-rotina.sh --hora 8:30   # outro horário
+./scripts/agendar-rotina.sh --remover     # desliga
+./scripts/rodar-rotina.sh                 # roda agora, para testar
+```
+
+O computador precisa estar ligado e o Docker aberto. Se ele estiver desligado no horário:
+no Windows, a rotina roda quando ele ligar; no macOS, roda quando o Mac acordar (se estava
+dormindo) ou no dia seguinte (se estava desligado); no Linux, no dia seguinte. O registro de
+cada rodada fica em `dados/logs/`.
 
 ## O que chega no Telegram
 

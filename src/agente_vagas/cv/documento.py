@@ -42,9 +42,13 @@ TITULOS = {
     },
 }
 
-# Fontes com acentos e símbolos. Arial existe em todo Windows; as outras, no Linux.
+# Fontes com acentos e símbolos. Arial existe em todo Windows e macOS; as outras, no Linux.
 FONTES_PDF = (
     (Path("C:/Windows/Fonts/arial.ttf"), Path("C:/Windows/Fonts/arialbd.ttf")),
+    (
+        Path("/System/Library/Fonts/Supplemental/Arial.ttf"),
+        Path("/System/Library/Fonts/Supplemental/Arial Bold.ttf"),
+    ),
     (
         Path("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"),
         Path("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"),

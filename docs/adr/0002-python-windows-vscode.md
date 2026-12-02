@@ -1,6 +1,6 @@
 # ADR-0002: Python 3.12 no Windows com VS Code
 
-- **Status:** Aceito
+- **Status:** Aceito (ampliado pelo [ADR-0024](0024-macos-e-linux.md): macOS e Linux)
 - **Data:** 2026-11-27
 - **Decidido por:** a pessoa usuária
 

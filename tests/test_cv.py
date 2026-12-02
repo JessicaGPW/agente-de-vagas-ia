@@ -190,6 +190,13 @@ def test_pdf_sem_fonte_unicode_troca_caracteres(monkeypatch: pytest.MonkeyPatch)
     assert "Atuação" in texto and '"RAG"' in texto
 
 
+@pytest.mark.skipif(sys.platform not in ("win32", "darwin"), reason="Arial vem no Windows e macOS")
+def test_pdf_usa_arial_no_windows_e_no_macos() -> None:
+    """Sem a Arial, o PDF cai na fonte básica e perde acentos fora do Latin-1 (ADR-0024)."""
+    regular, negrito = documento.FONTES_PDF[0 if sys.platform == "win32" else 1]
+    assert regular.exists() and negrito.exists()
+
+
 def test_nome_de_arquivo_nao_escapa_da_pasta() -> None:
     nome = nome_base("../../Empresa", "Dev\\Sênior/..", "2026-11-29")
     assert nome == "2026-11-29_empresa-dev-senior"
