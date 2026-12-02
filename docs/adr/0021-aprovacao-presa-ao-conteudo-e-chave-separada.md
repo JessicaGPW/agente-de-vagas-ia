@@ -2,6 +2,7 @@
 
 - **Status:** Proposto (vira Aceito quando a pessoa usuária aprovar o pull request)
 - **Data:** 2026-11-30
+- **Atualizado por:** [ADR-0022](0022-chave-privada-em-env-portao.md) (o arquivo `portao.env` passou a se chamar `.env.portao`)
 - **Decidido por:** a pessoa usuária (pediu as correções e escolheu 24 h), com sugestão da IA
 - **Origem:** comparação com a proposta de arquitetura multiagente MCP (Security Kernel), que
   apontou três lacunas na aprovação antes de o Candidator ser ligado na Etapa 7.

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from agente_vagas import __version__
 from agente_vagas.config import (
+    ARQUIVO_PORTAO_ANTIGO,
     ConfiguracaoPortao,
     chave_privada_no_env_principal,
     obter_configuracao,
@@ -46,12 +47,15 @@ def _verificar() -> int:
         print(f"  {'OK ' if valor else '-- '} {nome}")
     print(f"  OK  Lista de domínios: {cfg.arquivo_dominios.exists()}")
     portao = ConfiguracaoPortao().chave_autorizacao_privada
-    print(f"  {'OK ' if portao else '-- '} CHAVE_AUTORIZACAO_PRIVADA (em portao.env)")
+    print(f"  {'OK ' if portao else '-- '} CHAVE_AUTORIZACAO_PRIVADA (em .env.portao)")
     if portao is None:
         faltando.append("CHAVE_AUTORIZACAO_PRIVADA")
     if chave_privada_no_env_principal():
         print("\n  !! A CHAVE_AUTORIZACAO_PRIVADA ainda está no .env (ADR-0021).")
-        print("     Rode .\\scripts\\configurar.ps1: ele move a chave para portao.env.")
+        print("     Rode .\\scripts\\configurar.ps1: ele move a chave para .env.portao.")
+    if ARQUIVO_PORTAO_ANTIGO.exists():
+        print("\n  !! Ainda existe o arquivo antigo portao.env (ADR-0022).")
+        print("     Rode .\\scripts\\configurar.ps1: ele o renomeia para .env.portao.")
     if faltando:
         print(f"\nAinda faltam {len(faltando)} itens (normal nas primeiras etapas).")
     return _verificar_computador()
@@ -69,7 +73,7 @@ def _verificar_computador() -> int:
         print(f"\n  !! O projeto está dentro de uma pasta sincronizada ({servico}).")
         print("     O .env e o export do LinkedIn iriam para a nuvem. Mova o projeto para")
         print("     uma pasta fora dela, por exemplo C:\\projetos\\agente-vagas.")
-    for nome in (".env", "portao.env", "dados", "exports", "cvs"):
+    for nome in (".env", ".env.portao", "dados", "exports", "cvs"):
         outros = acesso_de_outros(RAIZ_PROJETO / nome)
         if outros:
             problemas += 1

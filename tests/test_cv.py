@@ -204,6 +204,26 @@ def test_arquivo_do_cv_so_o_dono_le(tmp_path: Path) -> None:
     assert stat.S_IMODE(os.stat(alvo.parent).st_mode) == 0o700
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="links simbólicos e permissões POSIX")
+def test_temporario_plantado_nao_desvia_nem_abre_o_arquivo(tmp_path: Path) -> None:
+    """Auditoria 2026-12-01: um `.novo` deixado antes (link ou arquivo aberto a todos)
+    fazia o CV ser escrito fora da pasta ou herdar a permissão aberta."""
+    alvo = tmp_path / "cvs" / "a.pdf"
+    alvo.parent.mkdir()
+    fora = tmp_path / "fora.txt"
+    fora.write_bytes(b"original")
+    (alvo.parent / "a.pdf.novo").symlink_to(fora)
+    gravar_privado(alvo, b"cv")
+    assert fora.read_bytes() == b"original"
+    assert alvo.read_bytes() == b"cv"
+
+    aberto = alvo.parent / "b.pdf.novo"
+    aberto.write_bytes(b"")
+    aberto.chmod(0o666)
+    gravar_privado(alvo.parent / "b.pdf", b"cv")
+    assert stat.S_IMODE(os.stat(alvo.parent / "b.pdf").st_mode) == 0o600
+
+
 def test_email_e_celular_do_env_vao_no_cv_mas_nao_na_ia(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

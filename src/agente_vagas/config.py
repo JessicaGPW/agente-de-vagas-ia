@@ -37,7 +37,7 @@ class Configuracao(BaseSettings):
     #   python -m agente_vagas gerar-chave
     chave_criptografia: SecretStr | None = None
     # Chave PÚBLICA das autorizações de candidatura (ADR-0009): só confere bilhetes.
-    # A PRIVADA, que assina, não fica aqui: fica em portao.env (ADR-0021).
+    # A PRIVADA, que assina, não fica aqui: fica em .env.portao (ADR-0021/0022).
     chave_autorizacao_publica: str | None = None
 
     # Dado pessoal: fica só no .env. Usada apenas quando a vaga informa salário.
@@ -87,14 +87,17 @@ def obter_configuracao() -> Configuracao:
     return Configuracao()
 
 
-ARQUIVO_PORTAO = RAIZ_PROJETO / "portao.env"
+# Começa com ".env." de propósito (ADR-0022): a guarda do agente de IA já bloqueia esse
+# nome no Read e no terminal. O nome antigo, "portao.env", passava pelo terminal.
+ARQUIVO_PORTAO = RAIZ_PROJETO / ".env.portao"
+ARQUIVO_PORTAO_ANTIGO = RAIZ_PROJETO / "portao.env"
 NOME_CHAVE_PRIVADA = "CHAVE_AUTORIZACAO_PRIVADA"
 
 
 class ConfiguracaoPortao(BaseSettings):
     """Só o portão de aprovação lê isto (ADR-0021).
 
-    A chave que ASSINA autorizações fica num arquivo separado, `portao.env`. A rotina,
+    A chave que ASSINA autorizações fica num arquivo separado, `.env.portao`. A rotina,
     a análise, o CV e o Candidator leem só o `.env`, então essa chave nunca entra na
     memória deles. Se um desses processos for enganado ou tiver um defeito, ele não tem
     a chave para fabricar uma aprovação.
@@ -111,7 +114,7 @@ class ConfiguracaoPortao(BaseSettings):
 
 
 def chave_privada_no_env_principal(arquivo: Path | None = None) -> bool:
-    """True se a chave privada ainda está no .env dos agentes (deveria estar em portao.env)."""
+    """True se a chave privada ainda está no .env dos agentes (deveria estar em .env.portao)."""
     arquivo = arquivo or RAIZ_PROJETO / ".env"
     if not arquivo.exists():
         return False

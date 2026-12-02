@@ -11,7 +11,7 @@ from types import ModuleType
 
 import pytest
 
-from agente_vagas.config import RAIZ_PROJETO
+from agente_vagas.config import ARQUIVO_PORTAO, RAIZ_PROJETO
 
 ARQUIVO = RAIZ_PROJETO / ".claude" / "hooks" / "guarda.py"
 
@@ -124,6 +124,29 @@ def test_comandos_perigosos_bloqueados(comando: str) -> None:
 )
 def test_comandos_comuns_liberados(comando: str) -> None:
     assert guarda.avaliar_antes({"tool_name": "Bash", "tool_input": {"command": comando}}) is None
+
+
+@pytest.mark.parametrize(
+    "modelo",
+    [
+        "cat {}",
+        "cat ./{}",
+        "type {}",
+        "Get-Content .\\{}",
+        "cp {} /tmp/copia",
+        "Select-String -Path {} -Pattern CHAVE",
+    ],
+)
+def test_arquivo_da_chave_privada_bloqueado_no_terminal(modelo: str) -> None:
+    """Auditoria 2026-12-01: `cat portao.env` passava pela guarda e entregava a chave
+    que ASSINA aprovações a um agente enganado (ele fabricaria a própria aprovação)."""
+    assert guarda.comando_perigoso(modelo.format(ARQUIVO_PORTAO.name))
+
+
+def test_arquivo_da_chave_privada_bloqueado_nas_ferramentas() -> None:
+    for ferramenta in ("Read", "Edit", "Write"):
+        evento = {"tool_name": ferramenta, "tool_input": {"file_path": str(ARQUIVO_PORTAO)}}
+        assert guarda.avaliar_antes(evento)
 
 
 def test_bloqueio_sai_com_codigo_2_e_explica() -> None:
