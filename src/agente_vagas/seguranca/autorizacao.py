@@ -14,7 +14,7 @@ Assinatura Ed25519 (ADR-0009): existem duas chaves.
 - A chave PÚBLICA só confere. É a única que o Candidator recebe.
 Assim, mesmo que um agente seja enganado por um texto malicioso de vaga, ele
 não consegue fabricar uma autorização: conferir não dá poder de assinar.
-A chave privada nem fica no .env dos agentes: só em `portao.env` (ADR-0021).
+A chave privada nem fica no .env dos agentes: só em `.env.portao` (ADR-0021/0022).
 """
 
 import base64

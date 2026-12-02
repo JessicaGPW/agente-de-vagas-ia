@@ -1,6 +1,7 @@
 # Segredos e dados pessoais: nunca vão para o Git
 .env
 *.env
+.env.*
 !.env.exemplo
 dados/
 cvs/

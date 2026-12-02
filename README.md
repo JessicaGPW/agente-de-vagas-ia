@@ -330,8 +330,8 @@ cp .env.exemplo .env
 python -m agente_vagas gerar-chave                    # cole em CHAVE_CRIPTOGRAFIA
 python -m agente_vagas gerar-chave --tipo autorizacao # mostra "privada pública"
 # cole a pública em CHAVE_AUTORIZACAO_PUBLICA no .env e a privada num arquivo à parte:
-echo "CHAVE_AUTORIZACAO_PRIVADA=<a privada>" > portao.env
-chmod 600 .env portao.env
+echo "CHAVE_AUTORIZACAO_PRIVADA=<a privada>" > .env.portao
+chmod 600 .env .env.portao
 docker compose up -d banco
 ```
 
@@ -379,4 +379,4 @@ Se você usar esse modelo na sua busca de emprego, me conta como foi! Me chama n
 
 ## Licença
 
-Este modelo usa a licença [PolyForm Noncommercial 1.0.0](LICENSE.md). Em português simples: **você pode usar, copiar e adaptar de graça na sua própria busca de emprego** (e em estudos, ONGs e escolas). O que não pode é vender o projeto, ou oferecer como serviço pago, sem combinar comigo antes. Quer usar comercialmente? Me chama.
+Este modelo usa a licença [MIT](LICENSE) (ADR-0023). Em português simples: **você pode usar, copiar, adaptar e até usar no trabalho, de graça**. A única exigência é manter o aviso de copyright e o texto da licença junto com o código. Não há garantia: use por sua conta.

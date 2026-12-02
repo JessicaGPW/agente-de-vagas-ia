@@ -25,6 +25,13 @@ def test_env_fora_da_imagem_docker() -> None:
     assert ".env" in _linhas(".dockerignore")
 
 
+@pytest.mark.parametrize("arquivo", [".gitignore", ".dockerignore"])
+def test_arquivo_da_chave_privada_fora_do_git_e_da_imagem(arquivo: str) -> None:
+    """A chave que assina aprovações (ADR-0021/0022) não vai para o Git nem para o Docker."""
+    assert ".env.*" in _linhas(arquivo)
+    assert "!.env.exemplo" in _linhas(arquivo)
+
+
 def test_banco_so_escuta_localhost() -> None:
     compose = (RAIZ_PROJETO / "docker-compose.yml").read_text("utf-8")
     assert '"127.0.0.1:5432:5432"' in compose
@@ -121,3 +128,16 @@ def test_imagens_docker_fixadas_por_digest() -> None:
         assert imagens, f"nenhuma imagem encontrada em {arquivo}"
         for imagem in imagens:
             assert re.search(r"@sha256:[0-9a-f]{64}$", imagem), f"{arquivo}: {imagem} sem digest"
+
+
+def test_scripts_nao_leem_e_gravam_o_mesmo_arquivo_no_mesmo_pipeline() -> None:
+    """`Get-Content X | ... | Set-Content X` trava o arquivo no Windows ("sendo usado por
+    outro processo") e o configurar.ps1 parava no meio. O certo é `(Get-Content X) | ...`."""
+    import re
+
+    padrao = re.compile(
+        r'(?<!\()Get-Content\s+"?([^"\s)|]+)"?\s*\|.*\|\s*Set-Content\s+"?\1"?', re.IGNORECASE
+    )
+    for script in (RAIZ_PROJETO / "scripts").glob("*.ps1"):
+        for numero, linha in enumerate(script.read_text("utf-8-sig").splitlines(), 1):
+            assert not padrao.search(linha), f"{script.name}:{numero} lê e grava o mesmo arquivo"

@@ -4,7 +4,7 @@
 - **Data:** 2026-11-28
 - **Decidido por:** a pessoa usuária (com sugestão da IA)
 - **Relatório:** primeira auditoria do projeto original (o relatório não vem no modelo; o roteiro está em [docs/auditorias/ROTEIRO.md](../auditorias/ROTEIRO.md))
-- **Atualizado por:** [ADR-0021](0021-aprovacao-presa-ao-conteudo-e-chave-separada.md) (validade máxima agora 24 h, bilhete preso ao conteúdo, bilhetes no banco, chave privada em `portao.env`)
+- **Atualizado por:** [ADR-0021](0021-aprovacao-presa-ao-conteudo-e-chave-separada.md) (validade máxima agora 24 h, bilhete preso ao conteúdo, bilhetes no banco, chave privada em `portao.env`, depois `.env.portao` pela ADR-0022)
 
 ## Contexto
 

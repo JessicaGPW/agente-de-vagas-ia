@@ -28,38 +28,46 @@ if (-not (Test-Path ".env")) {
         Set-Content ".env" -Encoding utf8
     Write-Host "   .env criado com chaves aleatórias." -ForegroundColor Green
 }
-# Par de chaves das autorizações (ADR-0009). A PRIVADA (assina) fica só em portao.env e a
+# Par de chaves das autorizações (ADR-0009). A PRIVADA (assina) fica só em .env.portao e a
 # PÚBLICA (confere) no .env dos agentes (ADR-0021). Também move a chave de um .env antigo.
+# O nome começa com ".env." para a guarda do agente de IA bloquear o arquivo (ADR-0022);
+# o nome antigo, portao.env, é renomeado aqui.
+if ((Test-Path "portao.env") -and -not (Test-Path ".env.portao")) {
+    Move-Item "portao.env" ".env.portao"
+    Write-Host "   portao.env renomeado para .env.portao (ADR-0022)." -ForegroundColor Green
+} elseif (Test-Path "portao.env") {
+    Write-Host "   !! Existem portao.env e .env.portao. Confira qual tem a chave certa e apague o outro." -ForegroundColor Yellow
+}
 $linhaPrivada = Get-Content ".env" | Where-Object { $_ -match "^CHAVE_AUTORIZACAO_PRIVADA=\S" } | Select-Object -First 1
-$temPortao = (Test-Path "portao.env") -and (Select-String -Path "portao.env" -Pattern "^CHAVE_AUTORIZACAO_PRIVADA=\S" -Quiet)
+$temPortao = (Test-Path ".env.portao") -and (Select-String -Path ".env.portao" -Pattern "^CHAVE_AUTORIZACAO_PRIVADA=\S" -Quiet)
 if ($linhaPrivada -and -not $temPortao) {
-    @("# Só o portão de aprovação lê este arquivo (ADR-0021). Nunca vai para o Git.", $linhaPrivada) |
-        Set-Content "portao.env" -Encoding utf8
+    @("# Só o portão de aprovação lê este arquivo (ADR-0021/0022). Nunca vai para o Git.", $linhaPrivada) |
+        Set-Content ".env.portao" -Encoding utf8
     $temPortao = $true
-    Write-Host "   Chave privada de autorização movida do .env para portao.env." -ForegroundColor Green
+    Write-Host "   Chave privada de autorização movida do .env para .env.portao." -ForegroundColor Green
 }
 if ($linhaPrivada) {
-    Get-Content ".env" | Where-Object { $_ -notmatch "^CHAVE_AUTORIZACAO_PRIVADA=" } | Set-Content ".env" -Encoding utf8
+    (Get-Content ".env") | Where-Object { $_ -notmatch "^CHAVE_AUTORIZACAO_PRIVADA=" } | Set-Content ".env" -Encoding utf8
 }
 if (-not $temPortao) {
     $par = (& $py -m agente_vagas gerar-chave --tipo autorizacao) -split " "
-    @("# Só o portão de aprovação lê este arquivo (ADR-0021). Nunca vai para o Git.",
-      "CHAVE_AUTORIZACAO_PRIVADA=$($par[0])") | Set-Content "portao.env" -Encoding utf8
+    @("# Só o portão de aprovação lê este arquivo (ADR-0021/0022). Nunca vai para o Git.",
+      "CHAVE_AUTORIZACAO_PRIVADA=$($par[0])") | Set-Content ".env.portao" -Encoding utf8
     $linhas = Get-Content ".env" | Where-Object { $_ -notmatch "^CHAVE_AUTORIZACAO(_PRIVADA|_PUBLICA)?=" }
     $linhas += "CHAVE_AUTORIZACAO_PUBLICA=$($par[1])"
     $linhas | Set-Content ".env" -Encoding utf8
-    Write-Host "   Par de chaves de autorização criado (privada em portao.env, pública no .env)." -ForegroundColor Green
+    Write-Host "   Par de chaves de autorização criado (privada em .env.portao, pública no .env)." -ForegroundColor Green
 }
 # Só o seu usuário do Windows pode ler o .env e as pastas com dados pessoais.
 # Roda sempre (não só na criação), para corrigir permissões alteradas sem querer.
-foreach ($arquivo in @(".env", "portao.env")) {
-    icacls $arquivo /inheritance:r /grant:r "$($env:USERNAME):(R,W)" | Out-Null
+foreach ($arquivo in @(".env", ".env.portao")) {
+    if (Test-Path $arquivo) { icacls $arquivo /inheritance:r /grant:r "$($env:USERNAME):(R,W)" | Out-Null }
 }
 foreach ($pasta in @("dados", "exports", "cvs")) {
     if (-not (Test-Path $pasta)) { New-Item -ItemType Directory $pasta | Out-Null }
     icacls $pasta /inheritance:r /grant:r "$($env:USERNAME):(OI)(CI)F" | Out-Null
 }
-Write-Host "   .env, portao.env, dados\, exports\ e cvs\ acessíveis só pelo seu usuário." -ForegroundColor Green
+Write-Host "   .env, .env.portao, dados\, exports\ e cvs\ acessíveis só pelo seu usuário." -ForegroundColor Green
 
 Write-Host "5/5 Conferindo..." -ForegroundColor Cyan
 .\.venv\Scripts\python.exe -m agente_vagas verificar

@@ -46,7 +46,7 @@ def test_chave_privada_nao_entra_na_configuracao_dos_agentes(tmp_path: Path) -> 
 
 
 def test_portao_le_a_chave_so_do_proprio_arquivo(tmp_path: Path) -> None:
-    portao = tmp_path / "portao.env"
+    portao = tmp_path / ".env.portao"
     portao.write_text("# comentário\nCHAVE_AUTORIZACAO_PRIVADA=abc\n", encoding="utf-8")
     cfg = ConfiguracaoPortao(_env_file=portao)  # type: ignore[call-arg]
     assert cfg.chave_autorizacao_privada is not None
@@ -69,3 +69,10 @@ def test_validade_da_autorizacao_no_maximo_24_horas(tmp_path: Path) -> None:
     env.write_text("VALIDADE_AUTORIZACAO_HORAS=72\n", encoding="utf-8")
     with pytest.raises(ValidationError):
         Configuracao(_env_file=env)  # type: ignore[call-arg]
+
+
+def test_testes_nao_leem_o_env_real_do_projeto() -> None:
+    """Com o .env real (Telegram, chaves de IA), testes da rotina mandavam
+    mensagem de verdade e falhavam no computador de quem roda. O conftest desliga esses arquivos."""
+    assert Configuracao.model_config.get("env_file") is None
+    assert ConfiguracaoPortao.model_config.get("env_file") is None
