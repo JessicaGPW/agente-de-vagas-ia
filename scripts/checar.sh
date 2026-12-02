@@ -3,7 +3,7 @@
 #   ./scripts/checar.sh
 # Para no primeiro erro e devolve código de saída 1, para nunca dizer "Tudo certo" com falha.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 if [ -x .venv/bin/python ]; then
     py=.venv/bin/python
 else

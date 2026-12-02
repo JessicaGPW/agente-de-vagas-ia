@@ -84,7 +84,7 @@ case "$(uname -s)" in
     Darwin) agendar_macos ;;
     Linux) agendar_linux ;;
     *)
-        echo "Sistema não suportado por este script. No Windows, use scripts\\agendar-rotina.ps1." >&2
+        printf '%s\n' 'Sistema não suportado por este script. No Windows, use scripts\agendar-rotina.ps1.' >&2
         exit 1
         ;;
 esac

@@ -11,6 +11,7 @@ permissions:
 jobs:
   qualidade:
     strategy:
+      fail-fast: false # uma falha num sistema não cancela os outros: vê-se o resultado de todos
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}

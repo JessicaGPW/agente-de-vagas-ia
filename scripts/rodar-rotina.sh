@@ -4,7 +4,7 @@
 #   ./scripts/rodar-rotina.sh
 # A saída vai para dados/logs/rotina-AAAA-MM.log (pasta protegida, fora do Git).
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 umask 077
 # O launchd e o cron começam com um PATH mínimo: inclui onde o Homebrew e o Docker instalam.
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
