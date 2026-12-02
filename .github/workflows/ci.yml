@@ -12,10 +12,10 @@ jobs:
   qualidade:
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     services:
-      # PostgreSQL de teste só no Linux (serviços Docker não rodam no runner Windows)
+      # PostgreSQL de teste só no Linux (serviços Docker não rodam nos runners Windows e macOS)
       postgres:
         image: ${{ matrix.os == 'ubuntu-latest' && 'postgres:17.12-alpine3.24@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73' || '' }}
         env:
@@ -52,6 +52,15 @@ jobs:
         run: python -m bandit -q -c pyproject.toml -r src
       - name: Testes
         run: python -m pytest --cov=agente_vagas --cov-report=term-missing
+      - name: Scripts de instalação do macOS e Linux (configurar.sh, ADR-0024)
+        if: matrix.os != 'windows-latest'
+        run: |
+          bash scripts/configurar.sh
+          # .env e .env.portao só para o dono (600); pastas de dados só para o dono (700)
+          python -c "import os, stat, sys; m = {a: stat.S_IMODE(os.stat(a).st_mode) for a in ('.env', '.env.portao', 'dados', 'exports', 'cvs')}; print(m); sys.exit(m != {'.env': 0o600, '.env.portao': 0o600, 'dados': 0o700, 'exports': 0o700, 'cvs': 0o700})"
+      - name: Erros comuns nos scripts bash (shellcheck)
+        if: matrix.os == 'ubuntu-latest'
+        run: shellcheck scripts/*.sh
       - name: Vulnerabilidades em dependências
         if: matrix.os == 'ubuntu-latest'
         run: python -m pip_audit --require-hashes --disable-pip -r requirements-dev.txt

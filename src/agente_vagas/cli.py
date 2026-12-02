@@ -78,7 +78,8 @@ def _verificar_computador() -> int:
         if outros:
             problemas += 1
             print(f"\n  !! {nome} pode ser lido por: {', '.join(outros)}.")
-            print("     Rode .\\scripts\\configurar.ps1 de novo (Linux/Mac: chmod 600 .env).")
+            print("     Rode o configurar de novo: .\\scripts\\configurar.ps1 (Windows)")
+            print("     ou ./scripts/configurar.sh (macOS e Linux).")
     if problemas == 0:
         print("  OK  Projeto fora de pasta de nuvem e arquivos protegidos")
     return 1 if problemas else 0

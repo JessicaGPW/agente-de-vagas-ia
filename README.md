@@ -36,7 +36,7 @@ Eu documentei cada pedaço, com diagrama e em português simples, para quem quis
 
 | Documento                                                 | O que tem lá                                              |
 | --------------------------------------------------------- | --------------------------------------------------------- |
-| [Guia completo do Windows](docs/guia-windows.md)          | a instalação passo a passo, com o porquê de cada comando  |
+| [Guia de instalação](docs/guia-instalacao.md)             | Windows, macOS e Linux, editores, Docker e agendadores    |
 | [Seu perfil](docs/perfil.md)                              | como o agente aprende a sua carreira a partir do LinkedIn |
 | [Nota ATS](docs/analise-ats.md)                           | como a nota de 0 a 100 é calculada e quanto custa         |
 | [Lista de vagas e históricos](docs/vagas-e-historicos.md) | nota mínima, vagas suspeitas e registro de candidaturas   |
@@ -80,7 +80,7 @@ Eu documentei cada pedaço, com diagrama e em português simples, para quem quis
 │   ├── criterios.toml         # OS SEUS critérios de vaga (você edita)
 │   └── dominios_permitidos.toml  # sites que cada agente pode acessar (segurança)
 ├── src/agente_vagas/          # o código dos agentes
-├── scripts/                   # atalhos para o Windows (configurar, checar, agendar)
+├── scripts/                   # atalhos: .ps1 no Windows, .sh no macOS e Linux
 ├── docs/                      # a documentação, um assunto por arquivo
 ├── memoria/                   # a "memória" que as IAs leem para não se perder
 ├── tests/                     # os testes que provam que as proteções funcionam
@@ -93,7 +93,7 @@ Três pastas aparecem depois que você usa e **nunca vão para a internet**: `da
 
 ## Antes de começar: do que você precisa
 
-- Um computador com **Windows 10 ou 11** (tem uma seção para [macOS e Linux](#macos-e-linux) também).
+- Um computador com **Windows 10 ou 11**, **macOS** ou **Linux** (Ubuntu, por exemplo).
 - Uns **40 minutos** na primeira vez. Depois, é só deixar rodando.
 - O **PDF ou o export do seu perfil do LinkedIn** (eu mostro como baixar).
 - Uma **chave de API de IA**, da [Anthropic](https://console.anthropic.com) ou do [OpenRouter](https://openrouter.ai). Você coloca um limite de crédito (eu uso poucos dólares por mês) e só paga o que usar.
@@ -101,7 +101,7 @@ Três pastas aparecem depois que você usa e **nunca vão para a internet**: `da
 
 ## Já conhece Python, Git e Docker?
 
-Então é rapidinho. Você precisa do Python 3.12, Git e Docker Desktop. No PowerShell:
+Então é rapidinho. Você precisa do Python 3.12, Git e Docker. No PowerShell (Windows):
 
 ```powershell
 git clone https://github.com/JessicaGPW/agente-de-vagas-ia.git
@@ -118,7 +118,18 @@ python -m agente_vagas cv <código-da-vaga>
 .\scripts\agendar-rotina.ps1        # rotina diária às 15h (mude com -Hora 8:30)
 ```
 
-O `.\scripts\checar.ps1` roda as mesmas verificações do CI (ruff, mypy, bandit, testes).
+No macOS e no Linux é igual, trocando os scripts `.ps1` pelos `.sh`:
+
+```bash
+git clone https://github.com/JessicaGPW/agente-de-vagas-ia.git
+cd agente-de-vagas-ia
+./scripts/configurar.sh && source .venv/bin/activate
+docker compose up -d banco
+# ... os mesmos comandos python -m agente_vagas ...
+./scripts/agendar-rotina.sh         # launchd no macOS, cron no Linux (mude com --hora 8:30)
+```
+
+O `checar` (`.ps1` ou `.sh`) roda as mesmas verificações do CI (ruff, mypy, bandit, testes).
 
 ## Nunca usou nada disso?
 
@@ -126,10 +137,12 @@ Sem problema nenhum. A instalação você faz uma vez só, e eu explico cada pal
 
 Antes, quatro nomes que vão aparecer bastante:
 
-- **Terminal (PowerShell)**: a janela onde você digita comandos em texto, em vez de clicar.
+- **Terminal**: a janela onde você digita comandos em texto, em vez de clicar. No Windows ele se chama **PowerShell**; no macOS e no Linux, **Terminal**.
 - **Python**: a linguagem em que o agente foi escrito. Instalar o Python é como instalar o "motor" que faz ele andar.
 - **Git**: o programa que baixa o projeto do GitHub e guarda o histórico das mudanças.
 - **Docker**: um programa que roda o banco de dados numa "caixinha" isolada, sem bagunçar o seu computador.
+
+Cada passo mostra primeiro o **Windows**. Quando o **macOS** ou o **Linux** forem diferentes, os comandos aparecem logo abaixo. Quer usar outro editor (PyCharm, Cursor ou só o Terminal) ou outro Docker (OrbStack, Docker Engine)? Está tudo no [guia de instalação](docs/guia-instalacao.md).
 
 ### 1. Instale os programas
 
@@ -148,7 +161,16 @@ Na instalação do Docker Desktop ele vai pedir para ativar o **WSL 2** (um Linu
 
 Depois de tudo instalado, feche o PowerShell e abra de novo, para ele enxergar os programas novos.
 
-### 2. Abra o PowerShell
+**No macOS:** abra o **Terminal** (`Cmd + Espaço` → "Terminal"), instale o [Homebrew](https://brew.sh) com o comando que aparece no site dele e depois rode:
+
+```bash
+brew install git python@3.12
+brew install --cask visual-studio-code docker
+```
+
+**No Linux (Ubuntu):** `sudo apt install git python3.12 python3.12-venv` e o Docker pelo [guia oficial](https://docs.docker.com/engine/install/ubuntu/).
+
+### 2. Abra o terminal
 
 Se você já fechou, abra de novo: menu Iniciar, digite "PowerShell" e Enter. Para conferir se deu tudo certo:
 
@@ -158,24 +180,29 @@ py -3.12 --version
 docker --version
 ```
 
-Cada linha tem que mostrar um número de versão. Se aparecer "não é reconhecido como nome de cmdlet", feche e abra o PowerShell de novo, ou reinicie o computador.
+No macOS e no Linux, troque `py -3.12 --version` por `python3.12 --version`.
+
+Cada linha tem que mostrar um número de versão. Se aparecer "não é reconhecido como nome de cmdlet" (ou "command not found"), feche e abra o terminal de novo, ou reinicie o computador.
 
 ### 3. Baixe o projeto
 
 ```powershell
-cd $HOME\Documents
+mkdir C:\projetos -Force
+cd C:\projetos
 git clone https://github.com/JessicaGPW/agente-de-vagas-ia.git
 cd agente-de-vagas-ia
 code .
 ```
 
-O `cd` (de "change directory") entra numa pasta. O `git clone` baixa o projeto. O `code .` abre a pasta no VS Code. Quando o VS Code abrir, aceite **"Instalar extensões recomendadas"**.
+No macOS e no Linux, troque as duas primeiras linhas por `mkdir -p ~/projetos && cd ~/projetos`.
+
+O `mkdir` cria a pasta, o `cd` (de "change directory") entra nela e o `git clone` baixa o projeto. O `code .` abre a pasta no VS Code. Quando o VS Code abrir, aceite **"Instalar extensões recomendadas"**.
 
 Daqui em diante, use o terminal **de dentro do VS Code**: menu **Terminal → Novo Terminal** (ou `` Ctrl + ` ``).
 
-> **Dica de segurança:** se a sua pasta Documentos estiver sincronizada com o OneDrive, prefira clonar em outra pasta, como `C:\projetos`. Assim o seu currículo e as suas chaves não vão parar na nuvem. O próprio projeto te avisa se perceber isso.
+> **Por que não em Documentos:** se a pasta Documentos estiver sincronizada com o OneDrive (Windows) ou com o iCloud (macOS), o seu currículo e as suas chaves iriam parar na nuvem. O próprio projeto te avisa se perceber isso.
 
-### 4. Libere os scripts do projeto
+### 4. Libere os scripts do projeto (só no Windows)
 
 O Windows bloqueia scripts por padrão. Este comando libera só os scripts criados no seu computador, só para o seu usuário:
 
@@ -183,7 +210,7 @@ O Windows bloqueia scripts por padrão. Este comando libera só os scripts criad
 Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 ```
 
-Se ele perguntar alguma coisa, responda `S` (sim).
+Se ele perguntar alguma coisa, responda `S` (sim). No macOS e no Linux, pule este passo.
 
 ### 5. Configure tudo de uma vez
 
@@ -196,14 +223,21 @@ Esse script faz o trabalho chato por você:
 1. cria uma "caixinha" do Python só para o projeto (a pasta `.venv`);
 2. instala as bibliotecas que o projeto usa, conferindo que nenhuma foi adulterada;
 3. cria o seu arquivo de senhas, o `.env`, já com chaves aleatórias;
-4. deixa o `.env` e as pastas de dados pessoais legíveis **só pelo seu usuário do Windows**;
+4. deixa o `.env` e as pastas de dados pessoais legíveis **só pelo seu usuário**;
 5. confere se está tudo certo.
+
+**No macOS e no Linux**, o script é o `.sh`, e depois você ativa a caixinha do Python no terminal:
+
+```bash
+./scripts/configurar.sh
+source .venv/bin/activate
+```
 
 Na primeira vez demora alguns minutos. No canto inferior direito do VS Code, confirme que aparece `.venv` como interpretador do Python.
 
 ### 6. Ligue o banco de dados
 
-Abra o **Docker Desktop** pelo menu Iniciar e espere o ícone ficar verde. Depois, no terminal:
+Abra o **Docker Desktop** (no Windows, pelo menu Iniciar; no macOS, pelo Launchpad) e espere o ícone ficar verde. No Linux com Docker Engine, ele já está ligado. Depois, no terminal:
 
 ```powershell
 docker compose up -d banco
@@ -313,29 +347,23 @@ Esta parte é opcional, mas é a que mais faz diferença no dia a dia: você rec
 .\scripts\agendar-rotina.ps1 -Hora 8:30   # ou no horário que você quiser
 ```
 
-Se o computador estiver desligado no horário, a rotina roda quando você ligar. Os detalhes estão em [docs/rotina.md](docs/rotina.md).
+No macOS e no Linux: `./scripts/agendar-rotina.sh` (ou `--hora 8:30`).
+
+No Windows, se o computador estiver desligado no horário, a rotina roda quando você ligar. No macOS, roda quando o Mac acordar; no Linux, espera o dia seguinte. Os detalhes estão em [docs/rotina.md](docs/rotina.md).
 
 ## macOS e Linux
 
-O código roda nos três sistemas (os testes rodam em Windows e Linux), mas os scripts de atalho são do Windows. No macOS ou Linux, com Python 3.12, Git e Docker instalados:
+Os passos acima valem nos três sistemas: o código é o mesmo e o GitHub testa cada mudança em Windows, macOS e Linux (ADR-0024). Só os atalhos mudam:
 
-```bash
-git clone https://github.com/JessicaGPW/agente-de-vagas-ia.git
-cd agente-de-vagas-ia
-python3.12 -m venv .venv
-source .venv/bin/activate
-pip install --require-hashes -r requirements-dev.txt
-pip install --no-deps --no-build-isolation -e .
-cp .env.exemplo .env
-python -m agente_vagas gerar-chave                    # cole em CHAVE_CRIPTOGRAFIA
-python -m agente_vagas gerar-chave --tipo autorizacao # mostra "privada pública"
-# cole a pública em CHAVE_AUTORIZACAO_PUBLICA no .env e a privada num arquivo à parte:
-echo "CHAVE_AUTORIZACAO_PRIVADA=<a privada>" > .env.portao
-chmod 600 .env .env.portao
-docker compose up -d banco
-```
+| Para...                    | Windows                        | macOS e Linux                 |
+| -------------------------- | ------------------------------ | ----------------------------- |
+| configurar tudo            | `.\scripts\configurar.ps1`     | `./scripts/configurar.sh`     |
+| rodar as verificações      | `.\scripts\checar.ps1`         | `./scripts/checar.sh`         |
+| agendar a rotina diária    | `.\scripts\agendar-rotina.ps1` | `./scripts/agendar-rotina.sh` |
+| rodar a rotina agora       | `.\scripts\rodar-rotina.ps1`   | `./scripts/rodar-rotina.sh`   |
+| ativar o Python do projeto | `.\.venv\Scripts\Activate.ps1` | `source .venv/bin/activate`   |
 
-No `.env`, invente uma senha para `POSTGRES_PASSWORD` e use a mesma no lugar de `TROCAR_SENHA` em `DATABASE_URL`. Daí em diante, os comandos `python -m agente_vagas ...` são os mesmos. Para agendar, use o `cron` (Linux) ou o `launchd` (macOS) chamando `python -m agente_vagas rotina`.
+O agendamento usa o agendador de cada sistema: Agendador de Tarefas no Windows, `launchd` no macOS e `cron` no Linux. Detalhes e alternativas no [guia de instalação](docs/guia-instalacao.md).
 
 ## Problemas comuns
 
@@ -361,7 +389,7 @@ python -m agente_vagas coletar --forcar
 
 **O pre-commit barrou o meu commit.** Ele encontrou algo que não deveria ir para o GitHub, geralmente uma senha ou chave. Tire o segredo do arquivo e, por garantia, troque a chave no site.
 
-Tem mais problemas e soluções em [docs/guia-windows.md](docs/guia-windows.md) e em [memoria/erros-e-solucoes.md](memoria/erros-e-solucoes.md).
+Tem mais problemas e soluções (inclusive do macOS e do Linux) em [docs/guia-instalacao.md](docs/guia-instalacao.md) e em [memoria/erros-e-solucoes.md](memoria/erros-e-solucoes.md).
 
 ## Quer mudar o projeto?
 
