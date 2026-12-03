@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from agente_vagas.config import RAIZ_PROJETO
@@ -11,7 +13,15 @@ from agente_vagas.filtros import (
     motivo_descarte,
 )
 
-CRITERIOS = Criterios.carregar(RAIZ_PROJETO / "config" / "criterios.toml", pretensao_minima=7000)
+# Preferências de exemplo de uma pessoa usuária. O config/criterios.toml do repositório
+# vem sem filtro (ADR-0025), então os testes declaram as suas.
+EXEMPLO: dict[str, object] = {
+    "modalidades_aceitas": ["remoto"],
+    "termos_excluidos_titulo": ["banco de talentos", "estagio", "estagiari", "vagas afirmativas"],
+    "senioridades_aceitas": ["junior", "pleno", "nao_informado"],
+    "exigir_graduacao": True,
+}
+CRITERIOS = Criterios.de_dados(EXEMPLO, pretensao_minima=7000)
 
 
 def _vaga(titulo: str = "Desenvolvedor Full Stack", descricao: str = "", **extra: object) -> Vaga:
@@ -125,10 +135,37 @@ def test_senioridade(titulo: str, passa: bool) -> None:
     assert (motivo is None) is passa
 
 
-def test_termos_aprovados_somam_aos_do_arquivo() -> None:
-    crit = Criterios.carregar(
-        RAIZ_PROJETO / "config" / "criterios.toml", None, termos_aprovados=("lider",)
-    )
+def test_termos_aprovados_somam_aos_do_arquivo(tmp_path: Path) -> None:
+    arquivo = tmp_path / "criterios.toml"
+    arquivo.write_text('termos_excluidos_titulo = ["banco de talentos"]\n', "utf-8")
+    crit = Criterios.carregar(arquivo, None, termos_aprovados=("lider",))
     vaga = _vaga("Profissional Líder Técnico Fullstack", "Superior completo")
     assert motivo_descarte(vaga, crit) == "título contém 'lider'"
     assert "banco de talentos" in crit.termos_excluidos_titulo
+
+
+@pytest.mark.parametrize(
+    "vaga",
+    [
+        _vaga("Profissional Analista de Dados Sênior"),
+        _vaga("Estágio em Dados", modalidade=Modalidade.PRESENCIAL),
+        _vaga("Gerente de Projetos", "Requisito: ensino médio completo"),
+    ],
+)
+def test_criterios_do_repositorio_nao_filtram_nada(vaga: Vaga) -> None:
+    """O arquivo publicado vem sem as preferências de ninguém: tudo passa (ADR-0025)."""
+    crit = Criterios.carregar(RAIZ_PROJETO / "config" / "criterios.toml", None)
+    assert motivo_descarte(vaga, crit) is None
+    assert crit.aceita_senior
+
+
+def test_sem_arquivo_de_criterios_tudo_passa(tmp_path: Path) -> None:
+    crit = Criterios.carregar(tmp_path / "nao_existe.toml", None)
+    assert motivo_descarte(_vaga("Coordenador Sênior", modalidade=Modalidade.HIBRIDO), crit) is None
+
+
+def test_criterio_com_formato_errado_avisa(tmp_path: Path) -> None:
+    arquivo = tmp_path / "criterios.toml"
+    arquivo.write_text('modalidades_aceitas = "remoto"\n', "utf-8")
+    with pytest.raises(ValueError, match="lista"):
+        Criterios.carregar(arquivo, None)

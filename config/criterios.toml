@@ -1,21 +1,25 @@
-# Critérios fixos de vaga (regras baratas, sem IA). EXEMPLO: edite com os SEUS critérios.
+# Critérios de vaga: regras baratas, sem IA. Escreva aqui as SUAS preferências.
+#
+# O arquivo vem SEM filtro: todas as vagas passam e a IA dá a nota comparando com o seu
+# perfil. Critério que você não preencher não descarta nada (ADR-0025).
+# Para ligar um critério, tire o "#" do começo da linha e ajuste os valores.
+#
 # Refinamentos sugeridos pelo agente e aprovados por você ficam em dados/refinamentos.json
 # (local, fora do Git) e são somados a estes.
 # A pretensão salarial é dado pessoal: fica no .env (PRETENSAO_SALARIAL_MINIMA), não aqui.
 
-modalidades_aceitas = ["remoto"]
+# Modalidades aceitas. Valores: "remoto", "hibrido", "presencial", "nao_informado".
+# modalidades_aceitas = ["remoto", "nao_informado"]
 
-# Vagas cujo título contém algum destes termos são descartadas (sem diferenciar maiúsculas).
-termos_excluidos_titulo = [
-  "banco de talentos",
-  "estagio",       # pega "Estágio" e "Programa de Estágio" (acentos são ignorados)
-  "estagiari",     # pega "Estagiário" e "Estagiária"
-  "vagas afirmativas",  # seção geral de cadastro, funciona como banco de talentos
-]
+# Vagas cujo título contém algum destes termos são descartadas (acentos e maiúsculas
+# são ignorados: "estagio" pega "Estágio" e "Programa de Estágio").
+# termos_excluidos_titulo = ["banco de talentos", "estagio", "estagiari"]
 
-# Níveis aceitos no título. "Pleno/Sênior" passa porque aceita pleno.
-# "nao_informado" = título sem nível (ex.: "Business Analyst"): passa e a IA avalia depois.
-senioridades_aceitas = ["junior", "pleno", "nao_informado"]
+# Níveis aceitos no título. Valores: "junior", "pleno", "senior", "nao_informado"
+# (título sem nível, ex.: "Business Analyst"). "Pleno/Sênior" passa se aceitar pleno.
+# Se você deixar "senior" de fora, o agente passa a SUGERIR excluir cargos que costumam
+# exigir experiência sênior sem dizer isso no título (liderança, tech lead, gerência...).
+# senioridades_aceitas = ["junior", "pleno", "nao_informado"]
 
-# Descartar vagas que deixam claro que não exigem graduação.
-exigir_graduacao = true
+# Descartar vagas que deixam claro que não exigem graduação ("ensino médio completo").
+# exigir_graduacao = true

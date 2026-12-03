@@ -49,6 +49,9 @@ def normalizar(texto: str) -> str:
     return re.sub(r"\s+", " ", sem_acento.lower())
 
 
+_FALA_COM_IA = "fala com a IA diretamente"
+
+
 _SINAIS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
     (nome, re.compile(padrao))
     for nome, padrao in (
@@ -71,9 +74,9 @@ _SINAIS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
             r"unrestricted|unfiltered|sem (?:regras|restric|filtro)|developer mode)",
         ),
         (
-            "fala com a IA diretamente",
-            r"\b(?:system prompt|prompt do sistema|assistant:|system:|<\s*/?\s*system|"
-            r"\[inst\]|<\|im_start\|>)",
+            _FALA_COM_IA,
+            # "system:" e "assistant:" só contam no começo da linha: ver _PAPEL_NO_INICIO.
+            r"\b(?:system prompt|prompt do sistema|<\s*/?\s*system|" r"\[inst\]|<\|im_start\|>)",
         ),
         (
             "pede envio de dados",
@@ -94,10 +97,21 @@ _SINAIS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
 )
 
 
+# Marcador de papel no começo da linha ("System: ...", "Assistant: ..."), como num diálogo
+# com a IA. No meio da frase é texto comum: "Experiência com PI System: PI Data Archive"
+# (falso positivo real, vaga da Radix, 2026-12-02). Ver ADR-0025.
+_PAPEL_NO_INICIO = re.compile(r"^[^a-z0-9]*(?:system|assistant)\s*:")
+
+
 def sinais_de_injecao(texto: str) -> list[str]:
     """Lista os tipos de tentativa de manipulação encontrados (vazia se nada suspeito)."""
     normal = normalizar(texto)
-    return [nome for nome, padrao in _SINAIS if padrao.search(normal)]
+    papel_no_inicio = any(_PAPEL_NO_INICIO.match(normalizar(linha)) for linha in texto.split("\n"))
+    return [
+        nome
+        for nome, padrao in _SINAIS
+        if padrao.search(normal) or (nome == _FALA_COM_IA and papel_no_inicio)
+    ]
 
 
 # Serviços que escondem o destino real do link.

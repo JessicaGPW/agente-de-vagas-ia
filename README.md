@@ -24,7 +24,7 @@ flowchart LR
 | Etapa         | O que acontece                                                                                 | Custa?                 |
 | ------------- | ---------------------------------------------------------------------------------------------- | ---------------------- |
 | Busca         | Uma vez por dia, lê as páginas de carreira das empresas que você listou                        | Grátis                 |
-| Filtro        | Descarta o que não serve (presencial, estágio, sênior demais...), sem gastar IA                | Grátis                 |
+| Filtro        | Descarta o que você disse que não quer (presencial, estágio, sênior...), sem gastar IA         | Grátis                 |
 | Nota ATS      | Uma IA barata compara cada vaga nova com o seu perfil e explica a nota                         | Centavos por vaga      |
 | Alertas       | Manda no Telegram as vagas com nota alta e um resumo do dia                                    | Grátis                 |
 | CV sob medida | Reescreve o seu CV destacando o que a vaga pede, **sem inventar nada**, e lista o que mudou    | Alguns centavos por CV |
@@ -262,7 +262,7 @@ tenant = "outraempresa"
 empresa = "Outra Empresa"
 ```
 
-**Os critérios.** Abra `config\criterios.toml`. Lá você diz, por exemplo, se aceita só vaga remota, quais níveis servem (júnior, pleno...) e quais palavras no título fazem a vaga ser descartada. Cada linha tem um comentário explicando.
+**Os critérios.** O `config\criterios.toml` vem **sem filtro**: todas as vagas passam e a IA dá a nota comparando com o seu perfil. Se quiser descartar algo antes (só vaga remota, só alguns níveis, palavras no título), tire o `#` da linha do exemplo e ajuste. Cada linha tem um comentário explicando (ADR-0025).
 
 **O salário.** A pretensão salarial é dado pessoal, então ela fica no `.env`, não no `criterios.toml`. Abra o `.env` e preencha `PRETENSAO_SALARIAL_MINIMA=` (só número, ex.: `5000`). Vagas que informarem salário menor são descartadas; vagas sem salário passam.
 
@@ -327,7 +327,7 @@ Troque `abc123` pelo código da vaga. O CV aparece na pasta `cvs\`, em Word (DOC
 | aprovar um filtro sugerido                   | `python -m agente_vagas refinamentos aprovar 1`        |
 | rodar tudo de uma vez (coleta, nota, alerta) | `python -m agente_vagas rotina`                        |
 
-Uma coisa que eu acho bem legal: com o tempo, o agente pode **sugerir** filtros novos ("você sempre ignora vagas de tal tipo, quer que eu descarte?"). Ele nunca aplica sozinho, só depois que você aprova.
+Uma coisa que eu acho bem legal: o agente pode **sugerir** filtros novos a partir das suas preferências. Por exemplo, se você disse no `criterios.toml` que não quer vagas sênior, ele sugere descartar cargos de liderança que não dizem "sênior" no título. Ele nunca aplica sozinho, só depois que você aprova.
 
 Sempre que abrir o projeto num dia novo, lembre de abrir o Docker Desktop antes (é ele que guarda as vagas).
 

@@ -158,10 +158,13 @@ def _coletar(forcar: bool = False) -> int:
         contagem: dict[str, int] = {}
         for _, motivo in resultado.descartadas:
             contagem[motivo] = contagem.get(motivo, 0) + 1
-        print("\nDescartadas por motivo:")
-        for motivo, qtd in sorted(contagem.items(), key=lambda m: -m[1]):
-            print(f"  - {motivo}: {qtd}")
-        suspeitas = _avisar_suspeitas(conector.nome, vagas)
+        if contagem:
+            print("\nDescartadas por motivo:")
+            for motivo, qtd in sorted(contagem.items(), key=lambda m: -m[1]):
+                print(f"  - {motivo}: {qtd}")
+        elif criterios == Criterios(pretensao_minima=criterios.pretensao_minima):
+            print("\nSem filtro: config/criterios.toml está sem critérios, então todas passaram.")
+        suspeitas = _avisar_suspeitas(conector.nome, vagas, guardar=repo is not None)
 
         if repo:
             resumo = repo.registrar_coleta(conector.nome, vagas, motivos, suspeitas=suspeitas)
@@ -170,7 +173,7 @@ def _coletar(forcar: bool = False) -> int:
                 f"{resumo.encerradas} saíram do site."
             )
 
-        novas = sugerir_por_cargo(resultado.aprovadas, refinamentos)
+        novas = sugerir_por_cargo(resultado.aprovadas, refinamentos, criterios)
         refinamentos.salvar()
         if novas:
             print(f"\n{len(novas)} sugestão(ões) nova(s) de filtro. Veja com:")
@@ -178,8 +181,14 @@ def _coletar(forcar: bool = False) -> int:
     return 0
 
 
-def _avisar_suspeitas(fonte: str, vagas: "list[Vaga]") -> "dict[str, Suspeita]":
-    """Regra 2: vaga que tenta dar ordens à IA ou traz link perigoso vira suspeita (ADR-0018)."""
+def _avisar_suspeitas(
+    fonte: str, vagas: "list[Vaga]", guardar: bool = True
+) -> "dict[str, Suspeita]":
+    """Regra 2: vaga que tenta dar ordens à IA ou traz link perigoso vira suspeita (ADR-0018).
+
+    Sem banco (`guardar=False`) não há histórico para o comando `suspeitas`: o trecho
+    é mostrado aqui mesmo, para a pessoa conferir na hora (ADR-0025).
+    """
     from agente_vagas.seguranca.texto_externo import avaliar_suspeita
 
     suspeitas = {}
@@ -191,9 +200,16 @@ def _avisar_suspeitas(fonte: str, vagas: "list[Vaga]") -> "dict[str, Suspeita]":
                 "Vaga suspeita em %s (%s): %s", fonte, v.id_externo, "; ".join(suspeita.sinais)
             )
             print(f"\n  ! SUSPEITA: '{v.titulo}' ({'; '.join(suspeita.sinais)}).")
-            print(
-                "    Fica fora da lista, da análise e do CV. Veja: python -m agente_vagas suspeitas"
-            )
+            if guardar:
+                print(
+                    "    Fica fora da lista, da análise e do CV."
+                    " Veja: python -m agente_vagas suspeitas"
+                )
+                continue
+            print("    Trecho encontrado (texto da vaga: dado, não ordem):")
+            for linha in suspeita.trecho.splitlines():
+                print(f"      | {linha}")
+            print("    Sem banco configurado, este aviso não fica guardado.")
     return suspeitas
 
 

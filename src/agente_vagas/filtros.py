@@ -76,11 +76,36 @@ def maior_salario_informado(descricao: str) -> int | None:
 
 @dataclass(frozen=True)
 class Criterios:
-    modalidades_aceitas: frozenset[Modalidade]
-    termos_excluidos_titulo: tuple[str, ...]
+    """Preferências da pessoa usuária. Critério que ela não preencheu não filtra (ADR-0025)."""
+
+    modalidades_aceitas: frozenset[Modalidade] = frozenset(Modalidade)
+    termos_excluidos_titulo: tuple[str, ...] = ()
     senioridades_aceitas: frozenset[Senioridade] = frozenset(Senioridade)
-    exigir_graduacao: bool = True
+    exigir_graduacao: bool = False
     pretensao_minima: int | None = None
+
+    @property
+    def aceita_senior(self) -> bool:
+        return Senioridade.SENIOR in self.senioridades_aceitas
+
+    @classmethod
+    def de_dados(
+        cls,
+        dados: dict[str, object],
+        pretensao_minima: int | None = None,
+        termos_aprovados: tuple[str, ...] = (),
+    ) -> "Criterios":
+        """Monta os critérios a partir do conteúdo do TOML. Chave ausente = sem esse filtro."""
+        termos = [*_lista(dados, "termos_excluidos_titulo"), *termos_aprovados]
+        modalidades = _lista(dados, "modalidades_aceitas") or list(Modalidade)
+        senioridades = _lista(dados, "senioridades_aceitas") or list(Senioridade)
+        return cls(
+            modalidades_aceitas=frozenset(Modalidade(m) for m in modalidades),
+            termos_excluidos_titulo=tuple(dict.fromkeys(_normalizar(t) for t in termos)),
+            senioridades_aceitas=frozenset(Senioridade(n) for n in senioridades),
+            exigir_graduacao=bool(dados.get("exigir_graduacao", False)),
+            pretensao_minima=pretensao_minima,
+        )
 
     @classmethod
     def carregar(
@@ -89,19 +114,19 @@ class Criterios:
         pretensao_minima: int | None,
         termos_aprovados: tuple[str, ...] = (),
     ) -> "Criterios":
-        """Lê config/criterios.toml e soma os refinamentos que a pessoa usuária aprovou."""
-        with arquivo.open("rb") as f:
-            dados = tomllib.load(f)
-        termos = [*dados.get("termos_excluidos_titulo", []), *termos_aprovados]
-        return cls(
-            modalidades_aceitas=frozenset(Modalidade(m) for m in dados["modalidades_aceitas"]),
-            termos_excluidos_titulo=tuple(dict.fromkeys(_normalizar(t) for t in termos)),
-            senioridades_aceitas=frozenset(
-                Senioridade(n) for n in dados.get("senioridades_aceitas", list(Senioridade))
-            ),
-            exigir_graduacao=bool(dados.get("exigir_graduacao", True)),
-            pretensao_minima=pretensao_minima,
-        )
+        """Lê config/criterios.toml (se existir) e soma os refinamentos aprovados."""
+        dados: dict[str, object] = {}
+        if arquivo.exists():
+            with arquivo.open("rb") as f:
+                dados = tomllib.load(f)
+        return cls.de_dados(dados, pretensao_minima, termos_aprovados)
+
+
+def _lista(dados: dict[str, object], chave: str) -> list[str]:
+    valor = dados.get(chave, [])
+    if not isinstance(valor, list):
+        raise ValueError(f"'{chave}' em config/criterios.toml precisa ser uma lista.")
+    return [str(v) for v in valor]
 
 
 @dataclass
