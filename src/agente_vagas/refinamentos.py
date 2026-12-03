@@ -4,8 +4,10 @@ Fluxo:
     agente observa as vagas -> cria SUGESTÃO (pendente) -> a pessoa usuária aprova ou recusa
     -> só as APROVADAS entram no filtro. Recusadas não voltam a ser sugeridas.
 
-Hoje as sugestões vêm de regras simples (`sugerir_por_cargo`). Na Etapa 4 o
-Analista ATS passa a sugerir também, usando a mesma estrutura (origem="ia").
+Hoje as sugestões vêm de regras simples (`sugerir_por_cargo`) e partem das
+preferências que a pessoa usuária declarou em config/criterios.toml: sem
+preferência declarada, não há sugestão (ADR-0025). Na Etapa 4 o Analista ATS
+passa a sugerir também, usando a mesma estrutura (origem="ia").
 Os dados ficam em dados/refinamentos.json: local e fora do Git, porque
 revelam preferências pessoais. Ver ADR-0007.
 """
@@ -20,6 +22,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 
 from agente_vagas.dominio.vaga import Vaga
+from agente_vagas.filtros import Criterios
 
 
 class Status(StrEnum):
@@ -118,8 +121,16 @@ _CARGOS: tuple[tuple[str, str, str], ...] = (
 )
 
 
-def sugerir_por_cargo(vagas_aprovadas: list[Vaga], refinamentos: Refinamentos) -> list[Sugestao]:
-    """Olha as vagas que passaram no filtro e sugere excluir famílias de cargo acima de pleno."""
+def sugerir_por_cargo(
+    vagas_aprovadas: list[Vaga], refinamentos: Refinamentos, criterios: Criterios
+) -> list[Sugestao]:
+    """Sugere excluir famílias de cargo acima de pleno, se a pessoa disse que não quer sênior.
+
+    Quem aceita vaga sênior (ou não declarou níveis em criterios.toml) não recebe sugestão:
+    o agente não supõe o nível de ninguém (ADR-0025).
+    """
+    if criterios.aceita_senior:
+        return []
     novas: list[Sugestao] = []
     for padrao, termo, motivo in _CARGOS:
         exemplos = [v.titulo for v in vagas_aprovadas if re.search(padrao, _normalizar(v.titulo))]
@@ -128,7 +139,7 @@ def sugerir_por_cargo(vagas_aprovadas: list[Vaga], refinamentos: Refinamentos) -
         sugestao = refinamentos.propor(
             TipoFiltro.EXCLUIR_TERMO_TITULO,
             termo,
-            f"{motivo} ({len(exemplos)} vaga(s) hoje)",
+            f"você não aceita vagas sênior, e {motivo} ({len(exemplos)} vaga(s) hoje)",
             exemplos,
             origem="regras",
         )
