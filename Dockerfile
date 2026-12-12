@@ -1,6 +1,6 @@
 # Imagem para rodar os agentes isolados (Etapa 6). Usuário sem root.
 # Versão exata + digest (ADR-0016); o Dependabot propõe atualizações semanais.
-FROM python:3.15.1-slim-trixie@sha256:533b0b2f9b5d46fd097091cf826f27902f1d6c3bca714b6dc74551356aa97a51 AS base
+FROM python:3.15.2-slim-trixie@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 RUN useradd --create-home --uid 10001 agente
 WORKDIR /app
