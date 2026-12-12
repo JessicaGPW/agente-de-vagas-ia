@@ -169,6 +169,14 @@ class RepositorioVagas:
             )
             return list(s.scalars(consulta.limit(2)))
 
+    def por_chaves(self, chaves: Iterable[str]) -> list[VagaRegistro]:
+        """Vagas com estas chaves, ainda no site ou não (vagas das candidaturas, ADR-0026)."""
+        lista = list(dict.fromkeys(chaves))
+        if not lista:
+            return []
+        with self._sessoes() as s:
+            return list(s.scalars(select(VagaRegistro).where(VagaRegistro.chave_unica.in_(lista))))
+
     def suspeitas(self) -> list[VagaRegistro]:
         """Histórico de bloqueios: toda vaga marcada como suspeita, ainda no site ou não."""
         with self._sessoes() as s:

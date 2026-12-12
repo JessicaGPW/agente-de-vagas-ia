@@ -45,3 +45,5 @@
 | Homebrew                 | Instalador de programas do macOS pelo Terminal, como o `winget` do Windows.                                       |
 | chmod                    | Comando do macOS e do Linux que define quem pode ler um arquivo; `chmod 600` deixa só o dono ler e gravar.        |
 | Bot do Telegram          | Conta automática do Telegram, criada no @BotFather, que o projeto usa para mandar mensagens só para você.         |
+| Pasta-ponte              | Pasta combinada onde um projeto deixa um arquivo para outro ler, sem um abrir o banco do outro.                   |
+| Esquema                  | A forma combinada de um arquivo: quais campos existem e o que cada um aceita; o que foge dela é recusado.         |

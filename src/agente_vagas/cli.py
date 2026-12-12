@@ -992,6 +992,63 @@ def _perfil_ver() -> int:
     return 0
 
 
+def _panorama(saida: str) -> int:
+    """Grava o panorama semanal, sem dado pessoal, na pasta-ponte (ver docs/panorama.md)."""
+    from datetime import date
+
+    from agente_vagas import competencias, panorama
+    from agente_vagas.candidaturas import HistoricoCandidaturas
+    from agente_vagas.perfil.armazenamento import carregar_perfil
+    from agente_vagas.seguranca.cripto import ErroCriptografia
+
+    cfg = obter_configuracao()
+    try:
+        lista = competencias.carregar()
+    except competencias.ListaInvalida as erro:
+        print(f"config/competencias.toml com problema: {erro}")
+        return 1
+    if not cfg.arquivo_perfil.exists():
+        print("Ainda não há perfil. Rode: python -m agente_vagas perfil importar")
+        return 1
+    cofre = _cofre()
+    repo = _repositorio()
+    if cofre is None or repo is None:
+        return 1
+    try:
+        perfil = carregar_perfil(cfg.arquivo_perfil, cofre)
+        candidaturas = HistoricoCandidaturas(cfg.arquivo_candidaturas, cofre).listar()
+    except ErroCriptografia as erro:
+        print(f"Não deu para abrir o perfil ou as candidaturas: {erro}")
+        return 1
+
+    vagas = [v for v in repo.aprovadas_ativas() if not v.sinais_suspeitos]
+    das_candidaturas = repo.por_chaves(c.chave_unica for c in candidaturas)
+    dados = panorama.montar(
+        vagas,
+        lista,
+        panorama.competencias_do_perfil(perfil, lista),
+        das_candidaturas,
+        nota_alta=cfg.nota_alerta,
+        dia=date.today(),
+    )
+    try:
+        arquivo = panorama.gravar(dados, Path(saida), lista.nomes)
+    except panorama.PanoramaInvalido as erro:
+        print(f"Panorama não gravado: {erro}")
+        return 1
+    print(f"Panorama da semana {dados['semana']} gravado em {arquivo}")
+    print(
+        f"  {dados['total_vagas']} vagas, {len(dados['competencias'])} competências citadas, "
+        f"{len(dados['lacunas'])} lacunas, {len(dados['vagas_nota_alta'])} vagas de nota alta"
+    )
+    if dados["candidaturas_agregado"] is None:
+        print(
+            f"  Bloco das candidaturas fora: precisa de {panorama.MINIMO_CANDIDATURAS} ou mais"
+            " candidaturas registradas."
+        )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     configurar_logs()
     parser = argparse.ArgumentParser(prog="agente-vagas", description=__doc__)
@@ -1040,6 +1097,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_diag.add_argument("arquivo", nargs="?", help="Caminho do .zip (padrão: o mais novo)")
     p_diag.add_argument("--pdf", help="PDF do perfil (padrão: o mais novo em exports)")
+    p_pan = sub.add_parser(
+        "panorama", help="Resumo semanal sem dado pessoal, para outro projeto ler (pasta-ponte)"
+    )
+    p_pan.add_argument("--saida", required=True, help="Pasta-ponte onde gravar o arquivo")
     args = parser.parse_args(argv)
 
     if args.comando == "verificar":
@@ -1056,6 +1117,8 @@ def main(argv: list[str] | None = None) -> int:
         return _candidaturas(args.acao, args.codigo, args.data, args.indicacao)
     if args.comando == "banco":
         return 0 if _repositorio() else 1
+    if args.comando == "panorama":
+        return _panorama(args.saida)
     if args.comando == "refinamentos":
         return _refinamentos(args.acao, args.id_sugestao)
     if args.comando == "perfil":

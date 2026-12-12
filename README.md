@@ -46,6 +46,7 @@ Eu documentei cada pedaço, com diagrama e em português simples, para quem quis
 | [Lista de vagas e históricos](docs/vagas-e-historicos.md) | nota mínima, vagas suspeitas e registro de candidaturas   |
 | [CV sob medida](docs/cv.md)                               | o que a IA pode e não pode mudar no seu CV                |
 | [Rotina diária e Telegram](docs/rotina.md)                | criar o bot, agendar o horário e o que chega no celular   |
+| [Panorama semanal](docs/panorama.md)                      | resumo das vagas sem dado pessoal para outro projeto ler  |
 | [Banco de dados](docs/banco.md)                           | onde as vagas ficam guardadas                             |
 | [Arquitetura](docs/arquitetura.md)                        | quem é cada agente e o que cada um **não** pode fazer     |
 | [Segurança](docs/seguranca.md)                            | cada proteção, o código que a garante e o teste que prova |
