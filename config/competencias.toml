@@ -1,0 +1,76 @@
+# Lista fixa de competências do panorama semanal (ADR-0026). Busca por texto, sem IA.
+#
+# Formato: "Nome como aparece nas vagas" = ["outros jeitos de escrever"]
+# - O próprio nome já conta como um jeito de escrever; a lista pode ficar vazia.
+# - Maiúsculas e acentos são ignorados ("Microsserviços" = "microsservicos").
+# - Só conta palavra inteira: "react" não pega "reactive"; "PI System" não pega nada.
+# - Só o nome (à esquerda) vai para o panorama. Nome fora desta lista é recusado lá.
+# - É uma lista de exemplo (tecnologia, dados e IA): edite para a sua área. Vale na próxima rodada.
+#
+# Ficam de fora de propósito: "R" (pegaria "R$") e "Go" (palavra comum em inglês; a vaga quase sempre diz "Golang" junto).
+
+[competencias]
+# Linguagens
+"Python" = []
+"SQL" = []
+"Java" = []
+"JavaScript" = []
+"TypeScript" = []
+"C#" = []
+"Golang" = []
+"Scala" = []
+
+# Dados
+"PostgreSQL" = ["postgres"]
+"MySQL" = []
+"SQL Server" = ["mssql"]
+"MongoDB" = ["mongo"]
+"Redis" = []
+"Spark" = ["pyspark", "apache spark"]
+"Airflow" = []
+"dbt" = []
+"Kafka" = []
+"Databricks" = []
+"Snowflake" = []
+"BigQuery" = []
+"ETL" = ["elt"]
+"Power BI" = ["powerbi"]
+"Pandas" = []
+
+# IA e machine learning
+"Machine Learning" = ["aprendizado de maquina", "ml"]
+"Deep Learning" = ["aprendizado profundo"]
+"IA generativa" = ["genai", "gen ai", "generative ai", "inteligencia artificial generativa"]
+"LLM" = ["llms", "large language model", "large language models"]
+"RAG" = ["retrieval augmented generation", "retrieval-augmented generation"]
+"LangChain" = []
+"LangGraph" = []
+"PyTorch" = []
+"TensorFlow" = []
+"scikit-learn" = ["sklearn"]
+"Hugging Face" = ["huggingface"]
+"NLP" = ["pln", "processamento de linguagem natural"]
+"Engenharia de prompt" = ["prompt engineering"]
+"MLOps" = []
+"Banco vetorial" = ["vector database", "banco de dados vetorial", "pgvector"]
+"MCP" = ["model context protocol"]
+
+# Nuvem e infraestrutura
+"AWS" = ["amazon web services"]
+"Azure" = []
+"GCP" = ["google cloud"]
+"Docker" = []
+"Kubernetes" = ["k8s"]
+"Terraform" = []
+"CI/CD" = ["ci cd", "github actions", "integracao continua", "continuous integration", "continuous delivery"]
+"Git" = []
+"Linux" = []
+
+# Back-end e arquitetura
+"FastAPI" = []
+"Django" = []
+"Flask" = []
+"Node.js" = ["nodejs"]
+"React.js" = ["react", "reactjs"]
+"API REST" = ["rest api", "apis rest", "restful"]
+"Microsserviços" = ["microservices", "microservicos"]

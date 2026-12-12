@@ -157,3 +157,12 @@ def test_injecao_sql_em_texto_da_vaga_e_gravada_como_texto(repo: RepositorioVaga
     (gravada,) = repo.aprovadas_ativas()
     assert gravada.titulo == ataque
     assert repo.descricoes_conhecidas("radix' OR '1'='1") == {}
+
+
+def test_por_chaves_acha_vagas_ativas_e_encerradas(repo: RepositorioVagas) -> None:
+    a, b, c = _vaga("1"), _vaga("2"), _vaga("3")
+    repo.registrar_coleta("radix", [a, b, c], dict.fromkeys([a.chave_unica, b.chave_unica]))
+    repo.registrar_coleta("radix", [b, c], {})  # "1" saiu do site: continua no histórico
+    achadas = repo.por_chaves([a.chave_unica, c.chave_unica, a.chave_unica, "nao-existe"])
+    assert sorted(v.chave_unica for v in achadas) == sorted([a.chave_unica, c.chave_unica])
+    assert repo.por_chaves([]) == []

@@ -20,7 +20,7 @@ class Graduacao(StrEnum):
     INDEFINIDO = "indefinido"  # a descrição não fala; o Analista ATS avalia depois
 
 
-def _normalizar(texto: str) -> str:
+def normalizar(texto: str) -> str:
     sem_acento = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
     return sem_acento.lower()
 
@@ -51,7 +51,7 @@ _NIVEIS: tuple[tuple[Senioridade, re.Pattern[str]], ...] = (
 
 def senioridades_do_titulo(titulo: str) -> frozenset[Senioridade]:
     """Níveis citados no título. "Pleno/Sênior" devolve {PLENO, SENIOR}."""
-    texto = _normalizar(titulo)
+    texto = normalizar(titulo)
     niveis = frozenset(nivel for nivel, padrao in _NIVEIS if padrao.search(texto))
     return niveis or frozenset({Senioridade.NAO_INFORMADO})
 
@@ -60,7 +60,7 @@ _SALARIO = re.compile(r"R\$\s?(\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{2})?")
 
 
 def classificar_graduacao(descricao: str) -> Graduacao:
-    texto = _normalizar(descricao)
+    texto = normalizar(descricao)
     if _EXIGE.search(texto):
         return Graduacao.EXIGE
     if _NAO_EXIGE.search(texto):
@@ -101,7 +101,7 @@ class Criterios:
         senioridades = _lista(dados, "senioridades_aceitas") or list(Senioridade)
         return cls(
             modalidades_aceitas=frozenset(Modalidade(m) for m in modalidades),
-            termos_excluidos_titulo=tuple(dict.fromkeys(_normalizar(t) for t in termos)),
+            termos_excluidos_titulo=tuple(dict.fromkeys(normalizar(t) for t in termos)),
             senioridades_aceitas=frozenset(Senioridade(n) for n in senioridades),
             exigir_graduacao=bool(dados.get("exigir_graduacao", False)),
             pretensao_minima=pretensao_minima,
@@ -137,7 +137,7 @@ class Resultado:
 
 def motivo_descarte(vaga: Vaga, criterios: Criterios) -> str | None:
     """Devolve o motivo em português simples, ou None se a vaga passa."""
-    titulo = _normalizar(vaga.titulo)
+    titulo = normalizar(vaga.titulo)
     for termo in criterios.termos_excluidos_titulo:
         if termo in titulo:
             return f"título contém '{termo}'"
