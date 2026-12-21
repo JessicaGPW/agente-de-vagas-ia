@@ -7,6 +7,9 @@ updates:
     groups:
       httpx2:
         patterns: ["httpx2", "httpx2-*", "httpcore2"]
+      # psycopg-binary é a parte compilada do psycopg: as versões têm que ser iguais.
+      psycopg:
+        patterns: ["psycopg", "psycopg-*"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
