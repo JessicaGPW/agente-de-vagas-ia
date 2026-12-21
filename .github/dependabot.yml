@@ -3,6 +3,10 @@ updates:
   - package-ecosystem: pip
     directory: /
     schedule: { interval: weekly }
+    # httpx2 exige exatamente a mesma versão do httpcore2: sobem juntos, num PR só.
+    groups:
+      httpx2:
+        patterns: ["httpx2", "httpx2-*", "httpcore2"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
